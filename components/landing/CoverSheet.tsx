@@ -3,7 +3,7 @@ import { Crest } from "./Logo";
 /** Sampul skripsi bergaya baku, lengkap dengan cap predikat. Inilah elemen paling khas di dunia penulisan akademik. */
 export function CoverSheet() {
   return (
-    <div className="relative mx-auto w-full max-w-[420px]" data-testid="cover-sheet">
+    <div className="relative mx-auto w-full max-w-[420px] text-ink" data-testid="cover-sheet">
       {/* tumpukan naskah: tiga lembar di belakang, tiap lembar bergeser dan berbayang sendiri */}
       <div className="absolute inset-0 translate-x-[18px] translate-y-[20px] rotate-[3deg] rounded-[3px] border border-secondary/80 bg-[#eef2f6] shadow-[0_2px_6px_rgba(7,9,10,0.06)]" aria-hidden="true" />
       <div className="absolute inset-0 translate-x-[11px] translate-y-[12px] rotate-[1.6deg] rounded-[3px] border border-secondary/80 bg-mist shadow-[0_2px_6px_rgba(7,9,10,0.06)]" aria-hidden="true" />

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { Check, Plus } from "lucide-react";
 import { CiteDemo, GhostDemo, RewriteDemo } from "@/components/landing/Demos";
@@ -144,51 +145,47 @@ export default function LandingPage() {
       <Navbar />
 
       <main>
-        {/* ---------- Hero: sampul skripsi ---------- */}
-        <section data-testid="hero" className="relative overflow-hidden bg-[radial-gradient(ellipse_70%_60%_at_85%_10%,rgba(17,98,172,0.16),transparent_70%),linear-gradient(to_bottom,#eef3f9,#fcfcfd_85%)] pb-10">
-          <div className="paper-texture pointer-events-none absolute inset-0" aria-hidden="true" />
-          <div className="relative mx-auto grid max-w-6xl items-center gap-14 px-5 py-16 sm:px-8 lg:grid-cols-[1.1fr_0.9fr] lg:py-24">
-            <div>
-              <h1 className="font-display text-[42px] font-bold leading-[1.08] text-ink sm:text-[58px]">
+        {/* ---------- Hero: ilustrasi tim akademik ---------- */}
+        <section data-testid="hero" className="relative overflow-hidden bg-paper">
+          {/* desktop: ilustrasi jadi latar penuh, sisi kiri yang lapang untuk headline */}
+          <Image
+            src="/hero-akademik.webp"
+            alt="Mahasiswa, mahasiswi, dan dosen berjalan bersama membawa laptop, laporan riset, dan naskah bersertifikat"
+            fill
+            priority
+            sizes="100vw"
+            className="hidden object-cover object-[right_center] lg:block"
+          />
+          <div className="pointer-events-none absolute inset-y-0 left-0 hidden w-[55%] bg-gradient-to-r from-paper via-paper/85 to-transparent lg:block" aria-hidden="true" />
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 hidden h-28 bg-gradient-to-b from-transparent to-paper lg:block" aria-hidden="true" />
+          <div className="relative mx-auto max-w-6xl px-5 pb-4 pt-14 sm:px-8 lg:flex lg:min-h-[680px] lg:items-center lg:pb-24 lg:pt-16">
+            <div className="max-w-[540px] lg:max-w-[470px]">
+              <h1 className="font-display text-[42px] font-bold leading-[1.08] text-ink sm:text-[54px]">
                 Dari halaman kosong sampai sidang, tulis dengan pikiran Anda sendiri.
               </h1>
-              <p className="mt-6 max-w-[34em] text-[19px] leading-relaxed text-slate-600">
+              <p className="mt-6 max-w-[34em] text-[18px] leading-relaxed text-slate-600 lg:max-w-[430px]">
                 Cumlaude AI adalah ruang kerja menulis akademik: saran kalimat yang memahami konteks, sitasi jurnal sekali klik, dan asisten diskusi yang benar-benar membaca naskah Anda.
               </p>
               <div className="mt-9 flex flex-wrap gap-3">
                 <Link href="/workspace" data-testid="cta-hero" className={btnPrimary}>
                   Mulai Menulis Gratis
                 </Link>
-                <a href="#fitur" className={btnQuiet}>
+                <a href="#fitur" className={`${btnQuiet} bg-paper/80 backdrop-blur`}>
                   Lihat daftar isi
                 </a>
               </div>
               <p className="mt-5 text-[15px] text-slate-500">Gratis dicoba, tanpa kartu kredit, langsung di browser.</p>
             </div>
-            <div className="relative">
-              <CoverSheet />
-              {/* kartu melayang: potongan ruang kerja yang sedang bekerja */}
-              <div className="float-card float-in float-in-1 absolute -left-10 -top-[3%] hidden w-[230px] rounded-lg border border-secondary bg-paper p-3.5 sm:block lg:-left-16">
-                <div className="flex items-center gap-2 text-[12px] font-semibold text-primary">
-                  <span className="grid h-5 w-5 place-items-center rounded-full bg-accent-soft"><Check size={12} /></span>
-                  Sitasi disisipkan
-                </div>
-                <div className="mt-2 font-serif text-[13px] leading-snug text-ink">
-                  … keterlibatan mahasiswa <span className="rounded bg-[rgba(17,98,172,0.14)] px-0.5">(Pratama dkk., 2022)</span>.
-                </div>
-              </div>
-              <div className="float-card float-in float-in-2 absolute -left-6 -bottom-[5%] hidden w-[260px] rounded-lg border border-secondary bg-paper sm:block lg:-left-20">
-                <div className="flex items-center gap-1.5 border-b border-secondary px-3 py-2">
-                  <span className="h-2 w-2 rounded-full bg-secondary" /><span className="h-2 w-2 rounded-full bg-secondary" /><span className="h-2 w-2 rounded-full bg-secondary" />
-                  <span className="ml-2 text-[11px] font-semibold text-slate-500">Saran AI</span>
-                </div>
-                <div className="p-3.5 font-serif text-[13px] leading-relaxed text-ink">
-                  Literasi digital menuntut mahasiswa
-                  <span className="text-ghost"> menilai kredibilitas sumber secara kritis.</span>
-                  <span className="ml-1 rounded border border-secondary bg-mist px-1 font-sans text-[10px] text-ghost">Tab</span>
-                </div>
-              </div>
-            </div>
+          </div>
+          {/* HP & tablet: ilustrasi di bawah teks, dipotong ke sisi orang-orangnya */}
+          <div className="relative aspect-[4/3] w-full overflow-hidden sm:aspect-[16/9] lg:hidden">
+            <Image
+              src="/hero-akademik.webp"
+              alt=""
+              fill
+              sizes="100vw"
+              className="object-cover object-[78%_center]"
+            />
           </div>
         </section>
 
@@ -453,18 +450,22 @@ export default function LandingPage() {
         {/* ---------- Penutup ---------- */}
         <section data-testid="closing-band" className="relative overflow-hidden bg-primary">
           <div className="paper-texture pointer-events-none absolute inset-0 opacity-60 invert" aria-hidden="true" />
-          <div className="relative mx-auto flex max-w-6xl flex-col items-start justify-between gap-8 px-5 py-16 sm:px-8 md:flex-row md:items-center">
-            <div>
+          <div className="relative mx-auto grid max-w-6xl items-center gap-12 px-5 pt-16 sm:px-8 md:grid-cols-[1fr_320px] md:pt-0">
+            <div className="md:py-20">
               <h2 className="font-display text-[34px] font-bold leading-tight text-white sm:text-[40px]">Naskah berikutnya dimulai hari ini.</h2>
               <p className="mt-3 max-w-[34em] text-[18px] leading-relaxed text-white/85">Buka ruang kerja, tulis kalimat pertama, dan biarkan Cumlaude menemani sampai titik terakhir.</p>
+              <Link
+                href="/workspace"
+                data-testid="cta"
+                className="mt-8 inline-block rounded-md bg-paper px-7 py-3.5 text-[16px] font-semibold text-primary transition-colors hover:bg-accent-soft"
+              >
+                Mulai Menulis Gratis
+              </Link>
             </div>
-            <Link
-              href="/workspace"
-              data-testid="cta"
-              className="shrink-0 rounded-md bg-paper px-7 py-3.5 text-[16px] font-semibold text-primary transition-colors hover:bg-accent-soft"
-            >
-              Mulai Menulis Gratis
-            </Link>
+            {/* sampul skripsi mengintip dari bawah: hasil akhir yang dituju */}
+            <div className="mx-auto -mb-28 w-[280px] md:mt-12 md:w-full">
+              <CoverSheet />
+            </div>
           </div>
         </section>
       </main>
