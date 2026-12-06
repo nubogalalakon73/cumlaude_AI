@@ -95,6 +95,14 @@ const CHAPTERS = [
   },
 ];
 
+// Panel berwarna di balik tiap demo: biru institusi dan tint lembut bergantian
+const PANEL = [
+  "bg-[linear-gradient(140deg,#1162ac_0%,#0d4f8b_100%)]",
+  "bg-[linear-gradient(140deg,#dfe8f2_0%,#c4cfdb_100%)]",
+  "bg-[linear-gradient(140deg,#0d4f8b_0%,#1162ac_60%,#819dbb_130%)]",
+  "bg-[linear-gradient(140deg,#e7eff7_0%,#c4cfdb_100%)]",
+];
+
 const STEPS = [
   { title: "Buat dokumen", body: "Buka ruang kerja dan mulai dokumen baru. Tanpa instalasi, tanpa kartu kredit." },
   { title: "Tulis bersama AI", body: "Ketik seperti biasa. Terima saran dengan Tab, blok teks untuk parafrase, dan sisipkan sitasi dari panel riset." },
@@ -137,7 +145,7 @@ export default function LandingPage() {
 
       <main>
         {/* ---------- Hero: sampul skripsi ---------- */}
-        <section data-testid="hero" className="relative overflow-hidden border-b border-secondary">
+        <section data-testid="hero" className="relative overflow-hidden bg-[radial-gradient(ellipse_70%_60%_at_85%_10%,rgba(17,98,172,0.16),transparent_70%),linear-gradient(to_bottom,#eef3f9,#fcfcfd_85%)] pb-10">
           <div className="paper-texture pointer-events-none absolute inset-0" aria-hidden="true" />
           <div className="relative mx-auto grid max-w-6xl items-center gap-14 px-5 py-16 sm:px-8 lg:grid-cols-[1.1fr_0.9fr] lg:py-24">
             <div>
@@ -157,24 +165,64 @@ export default function LandingPage() {
               </div>
               <p className="mt-5 text-[15px] text-slate-500">Gratis dicoba, tanpa kartu kredit, langsung di browser.</p>
             </div>
-            <CoverSheet />
+            <div className="relative">
+              <CoverSheet />
+              {/* kartu melayang: potongan ruang kerja yang sedang bekerja */}
+              <div className="float-card float-in float-in-1 absolute -left-10 -top-[3%] hidden w-[230px] rounded-lg border border-secondary bg-paper p-3.5 sm:block lg:-left-16">
+                <div className="flex items-center gap-2 text-[12px] font-semibold text-primary">
+                  <span className="grid h-5 w-5 place-items-center rounded-full bg-accent-soft"><Check size={12} /></span>
+                  Sitasi disisipkan
+                </div>
+                <div className="mt-2 font-serif text-[13px] leading-snug text-ink">
+                  … keterlibatan mahasiswa <span className="rounded bg-[rgba(17,98,172,0.14)] px-0.5">(Pratama dkk., 2022)</span>.
+                </div>
+              </div>
+              <div className="float-card float-in float-in-2 absolute -left-6 -bottom-[5%] hidden w-[260px] rounded-lg border border-secondary bg-paper sm:block lg:-left-20">
+                <div className="flex items-center gap-1.5 border-b border-secondary px-3 py-2">
+                  <span className="h-2 w-2 rounded-full bg-secondary" /><span className="h-2 w-2 rounded-full bg-secondary" /><span className="h-2 w-2 rounded-full bg-secondary" />
+                  <span className="ml-2 text-[11px] font-semibold text-slate-500">Saran AI</span>
+                </div>
+                <div className="p-3.5 font-serif text-[13px] leading-relaxed text-ink">
+                  Literasi digital menuntut mahasiswa
+                  <span className="text-ghost"> menilai kredibilitas sumber secara kritis.</span>
+                  <span className="ml-1 rounded border border-secondary bg-mist px-1 font-sans text-[10px] text-ghost">Tab</span>
+                </div>
+              </div>
+            </div>
           </div>
         </section>
 
+        {/* ---------- Strip angka, kartu yang menembus batas hero ---------- */}
+        <div className="relative z-10 mx-auto -mt-8 max-w-6xl px-5 sm:px-8">
+          <dl data-testid="metrics" className="card-elev grid grid-cols-2 divide-secondary rounded-xl lg:grid-cols-4 lg:divide-x">
+            {[
+              ["250 juta+", "karya ilmiah terbuka dari OpenAlex"],
+              ["15–25 kata", "per saran ghost-text"],
+              ["APA 7", "sitasi dan daftar pustaka otomatis"],
+              ["Rp0", "untuk mulai, tanpa kartu kredit"],
+            ].map(([k, v]) => (
+              <div key={k} className="px-5 py-5 sm:px-6 sm:py-6">
+                <dt className="font-display text-[24px] font-bold leading-none text-primary sm:text-[34px]">{k}</dt>
+                <dd className="mt-2 text-[14px] leading-snug text-slate-600">{v}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+
         {/* ---------- Jelajah, ala portal kampus ---------- */}
-        <section data-testid="trust" className="bg-mist">
-          <div className="mx-auto max-w-6xl px-5 py-12 sm:px-8">
+        <section data-testid="trust">
+          <div className="mx-auto max-w-6xl px-5 pb-6 pt-16 sm:px-8">
             <h2 className="font-display text-[22px] font-bold text-ink">Jelajah Cumlaude</h2>
             <p className="mt-1 text-[15px] text-slate-600">Temukan jalan pintas sesuai kebutuhan Anda.</p>
-            <ul className="mt-6 grid gap-px overflow-hidden rounded-md border border-secondary bg-secondary sm:grid-cols-2 lg:grid-cols-4">
+            <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {[
                 ["Untuk mahasiswa", "Skripsi, tesis, dan disertasi, dari S1 hingga S3.", "#untuk-siapa"],
                 ["Untuk dosen", "Artikel jurnal dan bahan ajar di sela mengajar.", "#untuk-siapa"],
                 ["Sumber rujukan", "250 juta+ karya ilmiah terbuka dari OpenAlex.", "#fitur"],
                 ["Privasi naskah", "Naskah tersimpan di perangkat Anda sendiri.", "#faq"],
               ].map(([title, body, href]) => (
-                <li key={title} className="bg-paper">
-                  <a href={href} className="block h-full p-5 transition-colors hover:bg-accent-soft focus-visible:bg-accent-soft">
+                <li key={title} className="card-elev lift rounded-lg">
+                  <a href={href} className="block h-full rounded-lg p-5">
                     <div className="text-[16px] font-semibold text-primary">{title}</div>
                     <div className="mt-1.5 text-[15px] leading-snug text-slate-600">{body}</div>
                   </a>
@@ -218,7 +266,15 @@ export default function LandingPage() {
                       ))}
                     </ul>
                   </div>
-                  <div className={i % 2 === 1 ? "lg:order-1" : ""}>{c.visual}</div>
+                  <div className={i % 2 === 1 ? "lg:order-1" : ""}>
+                    <div className={`rounded-2xl p-4 sm:p-7 ${PANEL[i]}`}>
+                      <div className="mb-3 flex items-center gap-1.5 px-1">
+                        <span className="h-2.5 w-2.5 rounded-full bg-white/50" /><span className="h-2.5 w-2.5 rounded-full bg-white/50" /><span className="h-2.5 w-2.5 rounded-full bg-white/50" />
+                        <span className={`ml-2 text-[12px] font-semibold ${i % 2 === 0 ? "text-white/85" : "text-primary-dark"}`}>{i < 3 ? "Coba langsung" : "Contoh percakapan"}</span>
+                      </div>
+                      <div className="rounded-lg shadow-[0_24px_50px_-24px_rgba(7,9,10,0.55)]">{c.visual}</div>
+                    </div>
+                  </div>
                 </article>
               ))}
             </div>
@@ -251,7 +307,7 @@ export default function LandingPage() {
             <ol className="divide-y divide-secondary border-b border-secondary">
               {AGENDA.map((a) => (
                 <li key={a.title} className="grid grid-cols-[72px_1fr] items-start gap-5 py-7 sm:grid-cols-[88px_1fr_220px] sm:gap-8">
-                  <div className="rounded-md border border-secondary bg-paper text-center">
+                  <div className="card-elev rounded-md text-center">
                     <div className="rounded-t-md bg-primary py-1 text-[12px] font-semibold text-white">{a.tile[1]}</div>
                     <div className="py-2 font-display text-[30px] font-bold leading-none text-ink">{a.tile[0]}</div>
                   </div>
@@ -288,7 +344,7 @@ export default function LandingPage() {
         </section>
 
         {/* ---------- Untuk siapa ---------- */}
-        <section id="untuk-siapa" data-testid="testimonials" className="scroll-mt-28 border-t border-secondary py-24">
+        <section id="untuk-siapa" data-testid="testimonials" className="scroll-mt-28 border-t border-secondary bg-mist py-24">
           <div className="mx-auto max-w-6xl px-5 sm:px-8">
             <SectionHead title="Dibuat untuk ritme kerja akademik" sub="Tiga peran, satu kebutuhan: naskah yang jujur dan rapi." link={{ href: "/workspace", label: "Coba sesuai peran Anda" }} />
             <div className="mt-12 grid gap-12 lg:grid-cols-[1.25fr_1fr]">
@@ -301,9 +357,9 @@ export default function LandingPage() {
                   <div className="bg-paper p-4"><div className="font-display text-[26px] font-bold text-primary">Tab</div><div className="mt-1 text-slate-600">Satu tombol menerima saran</div></div>
                 </div>
               </article>
-              <div className="divide-y divide-secondary border-y border-secondary">
+              <div className="space-y-4">
                 {PERSONAS.slice(1).map((p) => (
-                  <article key={p.role} className="py-7">
+                  <article key={p.role} className="card-elev lift rounded-md p-6">
                     <h4 className="font-display text-[22px] font-bold text-ink">{p.role}</h4>
                     <p className="mt-2.5 text-[16px] leading-relaxed text-slate-600">{p.body}</p>
                   </article>
@@ -318,7 +374,7 @@ export default function LandingPage() {
           <div className="mx-auto max-w-6xl px-5 sm:px-8">
             <SectionHead title="Mulai gratis, naik kelas saat siap" center />
             <div className="mx-auto mt-14 grid max-w-4xl items-stretch gap-6 md:grid-cols-2">
-              <div className="lift rounded-md border border-secondary bg-paper p-8">
+              <div className="card-elev lift rounded-md p-8">
                 <h3 className="font-display text-[24px] font-bold text-ink">Gratis</h3>
                 <p className="mt-1 text-[15px] text-slate-600">Untuk mencoba dan tugas harian</p>
                 <div className="mt-6 font-display text-[48px] font-bold leading-none text-ink">

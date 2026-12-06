@@ -174,7 +174,7 @@ body {
 /* Tekstur kertas bergaris di hero: garis horizontal + margin grid, sangat halus */
 .paper-texture {
   background-image:
-    linear-gradient(to right, rgba(17, 98, 172, 0.045) 1px, transparent 1px),
+    linear-gradient(to right, rgba(17, 98, 172, 0.06) 1px, transparent 1px),
     linear-gradient(to bottom, rgba(17, 98, 172, 0.06) 1px, transparent 1px);
   background-size: 32px 32px;
   -webkit-mask-image: radial-gradient(ellipse 85% 75% at 50% 40%, #000 45%, transparent 100%);
@@ -225,4 +225,31 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .lift, .lift:hover, .lift:focus-within { transform: none; transition: border-color 0s; }
   .ghost-merge, .cite-new, .fade-swap { transition: none; animation: none; }
+}
+
+/* ---------- Lapisan ala Elicit/Notion ---------- */
+/* Kartu dasar: border halus + bayangan tipis berlapis */
+.card-elev {
+  border: 1px solid var(--color-secondary);
+  background: var(--color-paper);
+  box-shadow:
+    0 1px 2px rgba(7, 9, 10, 0.04),
+    0 8px 20px -14px rgba(17, 98, 172, 0.28);
+}
+/* Kartu yang melayang di atas komposisi hero */
+.float-card {
+  box-shadow:
+    0 1px 2px rgba(7, 9, 10, 0.05),
+    0 12px 24px -10px rgba(7, 9, 10, 0.12),
+    0 32px 60px -30px rgba(17, 98, 172, 0.45);
+}
+@keyframes float-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+.float-in { animation: float-in 600ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.float-in-1 { animation-delay: 900ms; }
+.float-in-2 { animation-delay: 1200ms; }
+@media (prefers-reduced-motion: reduce) {
+  .float-in { animation: none; }
 }

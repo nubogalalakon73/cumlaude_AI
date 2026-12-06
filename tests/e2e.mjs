@@ -95,7 +95,7 @@ await page.goto(BASE);
 
 await test("Landing: semua bagian tampil tanpa layar loading", async () => {
   assert(!(await page.getByText("Menyiapkan ruang kerja").count()), "layar loading tidak boleh ada");
-  for (const id of ["navbar", "hero", "cover-sheet", "hero-mockup", "trust", "features", "demo-ghost", "demo-cite", "demo-rewrite", "showcase", "agenda", "how", "testimonials", "pricing", "integrity", "faq", "footer"]) {
+  for (const id of ["navbar", "hero", "cover-sheet", "hero-mockup", "trust", "metrics", "features", "demo-ghost", "demo-cite", "demo-rewrite", "showcase", "agenda", "how", "testimonials", "pricing", "integrity", "faq", "footer"]) {
     assert(await page.getByTestId(id).isVisible(), `${id} tidak terlihat`);
   }
   assert((await page.getByTestId("feature").count()) === 4, "empat fitur");
