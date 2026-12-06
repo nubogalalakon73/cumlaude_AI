@@ -196,6 +196,16 @@ await test("Sisipkan Sitasi di posisi kursor + daftar pustaka APA", async () => 
   assert(bib.includes("https://doi.org/10.1234/abc.2024.01"), "DOI");
 });
 
+await test("Mengetik tepat setelah sitasi tidak merusak teks", async () => {
+  await page.waitForFunction(() => document.activeElement?.getAttribute("data-testid") === "editor");
+  await page.waitForTimeout(100);
+  await page.keyboard.type(". Namun");
+  const para = await editor.locator("p", { hasText: "Literasi digital penting" }).innerText();
+  assert(para.trim() === "Literasi digital penting (Wijaya, 2024). Namun", `paragraf: ${para}`);
+  assert((await editor.locator(".cite").count()) === 1, "sitasi tidak boleh ganda");
+  for (let i = 0; i < ". Namun".length; i++) await page.keyboard.press("Backspace");
+});
+
 await test("Sitasi tiga penulis memakai 'dkk.' dan daftar pustaka urut abjad", async () => {
   await page.getByTestId("insert-citation").nth(1).click();
   await editor.locator(".cite", { hasText: "(Lestari dkk., 2021)" }).waitFor();
@@ -207,7 +217,8 @@ await test("Sitasi tiga penulis memakai 'dkk.' dan daftar pustaka urut abjad", a
 await test("Menghapus sitasi dari naskah ikut menghapus entri pustaka", async () => {
   await editor.getByText("Literasi digital penting").click();
   await page.keyboard.press("End");
-  for (let i = 0; i < "(Lestari dkk., 2021)".length + 1; i++) await page.keyboard.press("Backspace");
+  await page.keyboard.press("Backspace");
+  await page.keyboard.press("Backspace");
   await page.waitForFunction(() => document.querySelectorAll("[data-testid=bib-entry]").length === 1);
 });
 

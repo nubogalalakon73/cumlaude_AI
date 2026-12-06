@@ -12,7 +12,7 @@ import { Bibliography } from "./Bibliography";
 import { CitationSearch } from "./CitationSearch";
 import { ChatPanel } from "./ChatPanel";
 import { GhostText, getGhost } from "@/lib/ghost-text";
-import { CitationMark, collectCitedIds } from "@/lib/citation-mark";
+import { CitationNode, collectCitedIds, docText } from "@/lib/citation-node";
 import { inTextCitation } from "@/lib/citation";
 import { callAi } from "@/lib/ai-client";
 import { createDoc, loadDocs, saveDocs } from "@/lib/storage";
@@ -40,25 +40,26 @@ function tidySuggestion(raw: string, before: string) {
   return (needsSpace ? " " : "") + s;
 }
 
-/** Pasang ulang tanda sitasi pada teks "(Nama, Tahun)" yang muncul di rentang tertentu. */
-function remarkCitations(editor: Editor, from: number, to: number, sources: Record<string, Work>) {
-  const type = editor.schema.marks.citation;
-  const tr = editor.state.tr;
-  let changed = false;
+/** Ubah teks "(Nama, Tahun)" hasil AI kembali menjadi node sitasi, supaya daftar pustaka tetap utuh. */
+function restoreCitations(editor: Editor, from: number, to: number, sources: Record<string, Work>) {
+  const type = editor.schema.nodes.citation;
   const entries = Object.values(sources).map((w) => [w.id, inTextCitation(w)] as const);
+  const hits: { pos: number; len: number; id: string; label: string }[] = [];
   editor.state.doc.nodesBetween(from, Math.min(to, editor.state.doc.content.size), (node, pos) => {
     if (!node.isText || !node.text) return;
-    if (node.marks.some((m) => m.type === type)) return;
     for (const [id, label] of entries) {
       let idx = node.text.indexOf(label);
       while (idx !== -1) {
-        tr.addMark(pos + idx, pos + idx + label.length, type.create({ workId: id }));
-        changed = true;
+        hits.push({ pos: pos + idx, len: label.length, id, label });
         idx = node.text.indexOf(label, idx + label.length);
       }
     }
   });
-  if (changed) editor.view.dispatch(tr);
+  if (hits.length === 0) return;
+  const tr = editor.state.tr;
+  hits.sort((a, b) => b.pos - a.pos);
+  for (const h of hits) tr.replaceWith(h.pos, h.pos + h.len, type.create({ workId: h.id, label: h.label }));
+  editor.view.dispatch(tr);
 }
 
 export function Workspace() {
@@ -124,7 +125,7 @@ export function Workspace() {
       if ($pos.parent.textContent.trim().length < 3) return;
 
       const pos = $pos.pos;
-      const before = state.doc.textBetween(0, pos, "\n\n", " ").slice(-500);
+      const before = docText(state.doc, 0, pos, "\n\n").slice(-500);
       const docAtRequest = state.doc;
 
       const ctrl = new AbortController();
@@ -159,7 +160,7 @@ export function Workspace() {
           node.type.name === "heading" ? "Judul bagian" : "Mulai menulis… berhenti sejenak dan Cumlaude akan menawarkan lanjutannya.",
       }),
       GhostText,
-      CitationMark,
+      CitationNode,
     ],
     editorProps: {
       attributes: {
@@ -306,11 +307,11 @@ export function Workspace() {
     const $pos = editor.state.doc.resolve(pos);
     if (!$pos.parent.isTextblock) pos = Math.max(1, size - 1);
 
-    const before = editor.state.doc.textBetween(Math.max(0, pos - 1), pos, "\n", " ");
-    const after = editor.state.doc.textBetween(pos, Math.min(size, pos + 1), "\n", " ");
-    const content: { type: "text"; text: string; marks?: { type: string; attrs: Record<string, string> }[] }[] = [];
+    const before = docText(editor.state.doc, Math.max(0, pos - 1), pos).slice(-1);
+    const after = docText(editor.state.doc, pos, Math.min(size, pos + 1)).slice(0, 1);
+    const content: ({ type: "text"; text: string } | { type: "citation"; attrs: { workId: string; label: string } })[] = [];
     if (before && !/\s/.test(before)) content.push({ type: "text", text: " " });
-    content.push({ type: "text", text: label, marks: [{ type: "citation", attrs: { workId: work.id } }] });
+    content.push({ type: "citation", attrs: { workId: work.id, label } });
     if (after && /[\p{L}\p{N}]/u.test(after)) content.push({ type: "text", text: " " });
 
     editor.chain().focus().insertContentAt(pos, content).run();
@@ -321,7 +322,7 @@ export function Workspace() {
   const citeFromSelection = () => {
     if (!editor) return;
     const { from, to } = editor.state.selection;
-    const text = editor.state.doc.textBetween(from, to, " ");
+    const text = docText(editor.state.doc, from, to, " ");
     lastSelection.current = { from: to, to };
     editor.commands.setTextSelection(to);
     setPanelOpen(true);
@@ -335,8 +336,8 @@ export function Workspace() {
     if (!editor || busy || !activeDoc) return;
     const { from, to } = editor.state.selection;
     if (from === to) return;
-    const text = editor.state.doc.textBetween(from, to, "\n", " ");
-    const context = editor.state.doc.textBetween(0, from, "\n\n", " ");
+    const text = docText(editor.state.doc, from, to, "\n");
+    const context = docText(editor.state.doc, 0, from, "\n\n");
     const docAtStart = editor.state.doc;
     setBusy(mode);
     try {
@@ -354,7 +355,7 @@ export function Workspace() {
         editor.chain().focus().insertContentAt({ from, to }, { type: "text", text: paragraphs.join(" ") }).run();
       }
       const end = editor.state.selection.to;
-      remarkCitations(editor, from, end, activeDoc.sources);
+      restoreCitations(editor, from, end, activeDoc.sources);
       showToast(mode === "paraphrase" ? "Teks berhasil diparafrasekan." : "Argumen berhasil diperluas.");
     } catch (e) {
       showToast((e as Error).message);

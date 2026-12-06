@@ -108,3 +108,7 @@ body {
   color: #9ca3af;
   background: #f9fafb;
 }
+.cumlaude-prose .cite.ProseMirror-selectednode {
+  outline: 2px solid rgba(47, 93, 80, 0.35);
+  outline-offset: 1px;
+}
