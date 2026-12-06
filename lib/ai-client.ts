@@ -1,4 +1,5 @@
 import type { AiMode, ChatMessage } from "./types";
+import { loadProfile, studyContext } from "./profile";
 
 interface AiRequest {
   mode: AiMode;
@@ -8,6 +9,7 @@ interface AiRequest {
   sources?: string;
   action?: import("./types").EditAction;
   instruction?: string;
+  profile?: string;
 }
 
 /** Panggil /api/ai dan teruskan potongan teks satu per satu lewat onChunk. Mengembalikan teks penuh. */
@@ -18,7 +20,8 @@ export async function callAi(
   const res = await fetch("/api/ai", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
+    // Konteks studi (jenjang, prodi, kampus) ikut agar saran sesuai tingkatannya. Autocomplete tidak perlu.
+    body: JSON.stringify(body.mode === "complete" ? body : { ...body, profile: studyContext(loadProfile()) || undefined }),
     signal: opts.signal,
   });
   if (!res.ok || !res.body) {

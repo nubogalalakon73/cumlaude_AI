@@ -19,16 +19,17 @@ const CHAPTERS = [
 interface Props {
   onUse: (title: string, items: OutlineItem[], style: CiteStyle) => void;
   onBlank: () => void;
+  defaults?: { kind?: string; chapters?: number | null; style?: CiteStyle; guide?: string };
 }
 
 /** Panel awal dokumen baru: topik, jenis naskah, gaya sitasi, lalu kerangka dari AI. */
-export function StartPanel({ onUse, onBlank }: Props) {
+export function StartPanel({ onUse, onBlank, defaults = {} }: Props) {
   const [topic, setTopic] = useState("");
-  const [kind, setKind] = useState<Kind>("Skripsi");
-  const [chapters, setChapters] = useState<number | null>(null);
-  const [style, setStyle] = useState<CiteStyle>("apa");
-  const [guide, setGuide] = useState("");
-  const [guideOpen, setGuideOpen] = useState(false);
+  const [kind, setKind] = useState<Kind>((KINDS as readonly string[]).includes(defaults.kind ?? "") ? (defaults.kind as Kind) : "Skripsi");
+  const [chapters, setChapters] = useState<number | null>(defaults.chapters ?? null);
+  const [style, setStyle] = useState<CiteStyle>(defaults.style ?? "apa");
+  const [guide, setGuide] = useState(defaults.guide ?? "");
+  const [guideOpen, setGuideOpen] = useState(Boolean(defaults.guide));
   const isThesis = THESIS.includes(kind);
   const [items, setItems] = useState<OutlineItem[] | null>(null);
   const [loading, setLoading] = useState(false);

@@ -43,6 +43,7 @@ export default function PrivasiPage() {
             body: (
               <>
                 <p><strong>Fitur AI.</strong> Saat Anda memakai autocomplete, parafrase, perluas argumen, kerangka bab, atau Diskusi AI, potongan teks yang relevan dikirim melalui server kami ke penyedia model AI (Anthropic) untuk diproses. Potongan itu dapat berisi teks di sekitar kursor, teks yang Anda blok, pesan diskusi beserta isi naskah, dan cuplikan PDF dari Pustaka yang relevan dengan permintaan Anda.</p>
+                <p><strong>Profil studi.</strong> Bila Anda mengisi profil di Pengaturan, jenjang, program studi, dan institusi Anda ikut dikirim bersama permintaan AI (kecuali autocomplete) agar sarannya sesuai konteks studi Anda. Nama Anda tidak ikut dikirim. Profil disimpan di browser dan bisa dihapus kapan saja dari Pengaturan, tab Data.</p>
                 <p><strong>Pencarian rujukan.</strong> Kata kunci pencarian sitasi dikirim langsung dari browser Anda ke OpenAlex (api.openalex.org), katalog karya ilmiah terbuka.</p>
                 <p><strong>Hosting.</strong> Situs berjalan di Vercel. Seperti layanan web pada umumnya, server mencatat data teknis permintaan seperti alamat IP, jenis browser, dan waktu akses untuk keamanan dan pemecahan masalah.</p>
               </>

@@ -2,6 +2,7 @@
 
 import type { Editor } from "@tiptap/react";
 import { useEditorState } from "@tiptap/react";
+import { useRef } from "react";
 import {
   AlignCenter,
   AlignJustify,
@@ -9,6 +10,8 @@ import {
   AlignRight,
   Bold,
   Columns3,
+  ImagePlus,
+  Sigma,
   Italic,
   List,
   ListOrdered,
@@ -58,7 +61,16 @@ function Tool({
 const Sep = () => <span className="mx-1 h-5 w-px shrink-0 bg-secondary" aria-hidden="true" />;
 
 /** Toolbar tetap di atas kertas: gaya teks, daftar, tabel, perataan, undo/redo. */
-export function EditorToolbar({ editor }: { editor: Editor }) {
+export function EditorToolbar({
+  editor,
+  onImage,
+  onFormula,
+}: {
+  editor: Editor;
+  onImage?: (file: File) => void;
+  onFormula?: () => void;
+}) {
+  const imgRef = useRef<HTMLInputElement>(null);
   const s = useEditorState({
     editor,
     selector: ({ editor: e }) => ({
@@ -148,6 +160,31 @@ export function EditorToolbar({ editor }: { editor: Editor }) {
             <Trash2 size={15} />
           </Tool>
         </>
+      )}
+      <Sep />
+      {onImage && (
+        <>
+          <Tool testId="tool-image" label="Sisipkan gambar" onClick={() => imgRef.current?.click()}>
+            <ImagePlus size={16} />
+          </Tool>
+          <input
+            ref={imgRef}
+            type="file"
+            accept="image/png,image/jpeg,image/webp,image/gif"
+            hidden
+            data-testid="tool-image-input"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              e.target.value = "";
+              if (f) onImage(f);
+            }}
+          />
+        </>
+      )}
+      {onFormula && (
+        <Tool testId="tool-formula" label="Sisipkan rumus" onClick={onFormula}>
+          <Sigma size={16} />
+        </Tool>
       )}
       <span className="ml-auto" />
       <Tool testId="tool-undo" label="Urungkan" disabled={!s.canUndo} onClick={() => c().undo().run()}>

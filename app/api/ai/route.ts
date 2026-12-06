@@ -90,6 +90,8 @@ interface Body {
   sources?: string;
   action?: EditAction;
   instruction?: string;
+  /** Jenjang, prodi, kampus penulis (tanpa nama) */
+  profile?: string;
 }
 
 const SOURCES_CHAT =
@@ -201,6 +203,11 @@ export async function POST(req: Request) {
         },
       ];
     }
+  }
+
+  const who = (body.profile ?? "").replace(/[<>]/g, "").trim().slice(0, 200);
+  if (who && mode !== "complete") {
+    system += `\n\nProfil studi penulis: ${who}. Sesuaikan kedalaman, istilah, dan contoh dengan jenjang dan bidang ini.`;
   }
 
   const client = new Anthropic();

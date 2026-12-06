@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { FileText, GraduationCap, PanelLeftClose, Plus, Trash2 } from "lucide-react";
+import { FileText, PanelLeftClose, Plus, Trash2 } from "lucide-react";
 import type { CumlaudeDoc } from "@/lib/types";
 import { formatRelative } from "@/lib/storage";
 
@@ -13,9 +13,10 @@ interface Props {
   onDelete: (id: string) => void;
   onClose: () => void;
   outline?: ReactNode;
+  profileSlot?: ReactNode;
 }
 
-export function Sidebar({ docs, activeId, onSelect, onCreate, onDelete, onClose, outline }: Props) {
+export function Sidebar({ docs, activeId, onSelect, onCreate, onDelete, onClose, outline, profileSlot }: Props) {
   const [view, setView] = useState<"docs" | "outline">("docs");
   const sorted = [...docs].sort((a, b) => b.updatedAt - a.updatedAt);
   return (
@@ -23,16 +24,8 @@ export function Sidebar({ docs, activeId, onSelect, onCreate, onDelete, onClose,
       data-testid="sidebar"
       className="flex h-full w-[260px] shrink-0 flex-col border-r border-secondary/70 bg-mist"
     >
-      <div className="flex items-center justify-between px-4 pb-3 pt-4">
-        <div className="flex items-center gap-2.5">
-          <span className="grid h-8 w-8 place-items-center rounded-lg bg-primary text-white shadow-sm">
-            <GraduationCap size={17} strokeWidth={2} />
-          </span>
-          <div className="leading-tight">
-            <div className="font-display text-[17px] font-semibold tracking-tight text-ink">Cumlaude AI</div>
-            <div className="text-[11px] text-slate-500">Asisten penulisan akademik</div>
-          </div>
-        </div>
+      <div className="flex items-center justify-between gap-1 px-3 pb-3 pt-3">
+        {profileSlot}
         <button
           onClick={onClose}
           className="rounded-md p-1.5 text-slate-400 transition hover:bg-slate-200/60 hover:text-slate-700"

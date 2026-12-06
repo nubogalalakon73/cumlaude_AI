@@ -3,6 +3,7 @@
 import type { JSONContent } from "@tiptap/react";
 import type { Work } from "./types";
 import { orderWorks, reference, type CiteStyle } from "./styles";
+import { latexToLinear } from "./media";
 
 /**
  * Ekspor naskah ke Word (.docx) dan PDF, mengikuti format umum skripsi di Indonesia:
@@ -17,17 +18,57 @@ const fileName = (title: string, ext: string) =>
   (title.trim() || "Naskah Cumlaude").replace(/[\\/:*?"<>|]+/g, "").slice(0, 80) + "." + ext;
 
 
+/** Lebar maksimum gambar di Word: lebar bidang ketik A4 dengan margin 4/3 cm (14 cm ≈ 529 px pada 96 dpi). */
+const MAX_IMG_PX = 529;
+
+interface DocImage {
+  data: Uint8Array;
+  type: "png" | "jpg" | "gif";
+  width: number;
+  height: number;
+}
+
+async function loadImage(src: string, wantWidth?: number): Promise<DocImage | null> {
+  try {
+    const blob = await (await fetch(src)).blob();
+    const bmp = await createImageBitmap(blob);
+    const natural = { w: bmp.width, h: bmp.height };
+    bmp.close();
+    const width = Math.min(wantWidth || natural.w, MAX_IMG_PX);
+    const height = Math.round((natural.h / natural.w) * width);
+    const type = blob.type.includes("png") ? "png" : blob.type.includes("gif") ? "gif" : "jpg";
+    return { data: new Uint8Array(await blob.arrayBuffer()), type, width, height };
+  } catch {
+    return null;
+  }
+}
+
+function collect(n: JSONContent | null | undefined, type: string, out: JSONContent[] = []) {
+  if (!n) return out;
+  if (n.type === type) out.push(n);
+  (n.content ?? []).forEach((c) => collect(c, type, out));
+  return out;
+}
+
 const plain = (n: JSONContent): string =>
   n.type === "text" ? (n.text ?? "") : n.type === "citation" ? String(n.attrs?.label ?? "") : (n.content ?? []).map(plain).join("");
 
 export async function exportDocx(title: string, content: JSONContent | null, works: Work[], style: CiteStyle = "apa", citedIds: string[] = []) {
   const d = await import("docx");
-  const { Document, Packer, Paragraph, TextRun, AlignmentType, PageBreak, ExternalHyperlink, Table, TableRow, TableCell, WidthType, BorderStyle } = d;
+  const { Document, Packer, Paragraph, TextRun, AlignmentType, PageBreak, ExternalHyperlink, Table, TableRow, TableCell, WidthType, BorderStyle, ImageRun } = d;
+  const images = new Map<string, DocImage | null>();
+  for (const img of collect(content, "image")) {
+    const src = String(img.attrs?.src ?? "");
+    if (src && !images.has(src)) images.set(src, await loadImage(src, Number(img.attrs?.width) || undefined));
+  }
+  // Rumus ditulis dalam format linear: di Word, blok teksnya lalu tekan Alt+= agar jadi persamaan.
+  const mathRun = (latex: string) => new TextRun({ text: latexToLinear(latex), italics: true, font: "Cambria Math" });
   const ALIGN = { left: AlignmentType.LEFT, center: AlignmentType.CENTER, right: AlignmentType.RIGHT, justify: AlignmentType.JUSTIFIED } as const;
   const alignOf = (n: JSONContent, fallback: (typeof ALIGN)[keyof typeof ALIGN]) => ALIGN[(n.attrs?.textAlign as keyof typeof ALIGN) ?? ""] ?? fallback;
 
   const runs = (nodes: JSONContent[] = [], extra: { bold?: boolean } = {}) =>
     nodes.map((n) => {
+      if (n.type === "inlineMath") return mathRun(String(n.attrs?.latex ?? ""));
       const marks = new Set((n.marks ?? []).map((m) => m.type));
       return new TextRun({
         text: n.type === "citation" ? String(n.attrs?.label ?? "") : (n.text ?? ""),
@@ -78,6 +119,25 @@ export async function exportDocx(title: string, content: JSONContent | null, wor
             ...(list ? [new TextRun({ text: list.ordered ? `${list.index}.\t` : "•\t", font: FONT })] : []),
             ...runs(n.content),
           ],
+        }),
+      );
+    } else if (n.type === "image") {
+      const img = images.get(String(n.attrs?.src ?? ""));
+      if (!img) return;
+      body.push(
+        new Paragraph({
+          alignment: AlignmentType.CENTER,
+          spacing: { before: 120, after: 120 },
+          keepNext: true,
+          children: [new ImageRun({ type: img.type, data: img.data, transformation: { width: img.width, height: img.height } })],
+        }),
+      );
+    } else if (n.type === "blockMath") {
+      body.push(
+        new Paragraph({
+          alignment: AlignmentType.CENTER,
+          spacing: { before: 120, after: 120, line: 360 },
+          children: [mathRun(String(n.attrs?.latex ?? ""))],
         }),
       );
     } else if (n.type === "bulletList" || n.type === "orderedList") {
@@ -176,7 +236,18 @@ function download(blob: Blob, name: string) {
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
 /** PDF lewat dialog cetak browser (Simpan sebagai PDF), dari halaman bersih berformat A4. */
-export function exportPdf(title: string, html: string, works: Work[], style: CiteStyle = "apa", citedIds: string[] = []) {
+export async function exportPdf(title: string, html: string, works: Work[], style: CiteStyle = "apa", citedIds: string[] = []) {
+  // Rumus dari editor hanya membawa LaTeX-nya; render ulang dengan KaTeX untuk dicetak.
+  if (html.includes("data-latex")) {
+    const katex = (await import("katex")).default;
+    const holder = document.createElement("div");
+    holder.innerHTML = html;
+    holder.querySelectorAll<HTMLElement>("[data-latex]").forEach((el) => {
+      const block = el.getAttribute("data-type") === "block-math";
+      el.innerHTML = katex.renderToString(el.getAttribute("data-latex") ?? "", { displayMode: block, throwOnError: false });
+    });
+    html = holder.innerHTML;
+  }
   const refs = orderWorks(works, style, citedIds)
     .map((w, i) => {
       const r = reference(w, style, i + 1);
@@ -184,7 +255,7 @@ export function exportPdf(title: string, html: string, works: Work[], style: Cit
       return `<p class="ref">${r.marker ? esc(r.marker) + " " : ""}${body}${r.doi ? ` https://doi.org/${esc(r.doi)}` : ""}</p>`;
     })
     .join("");
-  const page = `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><title>${esc(title || "Naskah")}</title><style>
+  const page = `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><title>${esc(title || "Naskah")}</title><link rel="stylesheet" href="${location.origin}/katex/katex.min.css"><style>
     @page { size: A4; margin: 4cm 3cm 3cm 4cm; }
     body { font-family: "Times New Roman", Times, serif; font-size: 12pt; line-height: 1.5; color: #000; margin: 0; }
     h1.title { text-align: center; font-size: 14pt; text-transform: uppercase; margin: 0 0 24pt; }
@@ -197,6 +268,8 @@ export function exportPdf(title: string, html: string, works: Work[], style: Cit
     blockquote { margin: 6pt 1.25cm; line-height: 1.15; }
     li p { text-indent: 0; }
     .cite { white-space: nowrap; }
+    img { display: block; max-width: 100%; height: auto; margin: 6pt auto 12pt; break-inside: avoid; }
+    div[data-type="block-math"] { margin: 6pt 0 12pt; text-align: center; }
     .refs { break-before: page; }
     .refs h2 { text-align: center; }
     p.ref { text-indent: -1.27cm; padding-left: 1.27cm; line-height: 1.15; margin-bottom: 12pt; text-align: left; }
@@ -220,8 +293,20 @@ export function exportPdf(title: string, html: string, works: Work[], style: Cit
   const first = w.document.querySelector("h2.bab");
   if (first && !first.previousElementSibling?.matches("p, ul, ol, h3, h2")) first.classList.add("first");
   w.document.head.insertAdjacentHTML("beforeend", "<style>h2.bab.first{break-before:auto}</style>");
-  setTimeout(() => {
-    w.focus();
-    w.print();
-  }, 150);
+  // Tunggu stylesheet dan font rumus termuat, agar rumus tidak tercetak sebagai teks mentah.
+  const css = w.document.querySelector<HTMLLinkElement>("link[rel=stylesheet]");
+  const cssReady = new Promise<void>((res) => {
+    if (!css || css.sheet) return res();
+    css.addEventListener("load", () => res(), { once: true });
+    css.addEventListener("error", () => res(), { once: true });
+    setTimeout(res, 2500);
+  });
+  void cssReady
+    .then(() => Promise.race([w.document.fonts.ready, new Promise((r) => setTimeout(r, 2500))]))
+    .then(() =>
+      setTimeout(() => {
+        w.focus();
+        w.print();
+      }, 150),
+    );
 }

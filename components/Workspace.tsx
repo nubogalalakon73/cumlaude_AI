@@ -6,9 +6,19 @@ import StarterKit from "@tiptap/starter-kit";
 import Placeholder from "@tiptap/extension-placeholder";
 import { TableKit } from "@tiptap/extension-table";
 import TextAlign from "@tiptap/extension-text-align";
+import Image from "@tiptap/extension-image";
+import { Mathematics } from "@tiptap/extension-mathematics";
+import "katex/dist/katex.min.css";
+import { MathDialog, type MathTarget } from "./MathDialog";
+import { imageFromFile } from "@/lib/media";
 import { EditorToolbar } from "./EditorToolbar";
 import { OutlinePanel } from "./OutlinePanel";
-import { BookMarked, Download, Library, Loader2, MessagesSquare, ScanSearch, PanelLeftOpen, PanelRightClose, PanelRightOpen } from "lucide-react";
+import { ProfileMenu } from "./ProfileMenu";
+import { SettingsDialog } from "./SettingsDialog";
+import { loadChats, saveChats, threadTitle, type ChatThread } from "@/lib/chats";
+import { newId } from "@/lib/storage";
+import { DEFAULT_PROFILE, isDark, loadProfile, saveProfile, type Profile } from "@/lib/profile";
+import { BookMarked, Download, Library, Settings, Loader2, MessagesSquare, ScanSearch, PanelLeftOpen, PanelRightClose, PanelRightOpen } from "lucide-react";
 
 import { Sidebar } from "./Sidebar";
 import { SelectionToolbar } from "./SelectionToolbar";
@@ -21,8 +31,8 @@ import { claimBefore } from "@/lib/trace";
 import { ReviewPanel } from "./ReviewPanel";
 import { reviewDoc, type ClaimReview } from "@/lib/review";
 import { exportDocx, exportPdf } from "@/lib/export";
-import { itemToWork, listLibrary, type LibraryItem } from "@/lib/library";
-import { formatSources, searchChunks } from "@/lib/retrieve";
+import { itemToWork, listLibrary, readPdf, saveFile, saveItem, type LibraryItem } from "@/lib/library";
+import { chunkItem, formatSources, searchChunks } from "@/lib/retrieve";
 import { GhostText, getGhost } from "@/lib/ghost-text";
 import { CitationNode, collectCitedIds, docText } from "@/lib/citation-node";
 import { inText, type CiteStyle } from "@/lib/styles";
@@ -136,13 +146,19 @@ export function Workspace() {
   const [busy, setBusy] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [seedQuery, setSeedQuery] = useState<{ text: string; nonce: number } | null>(null);
-  const [chats, setChats] = useState<Record<string, ChatMessage[]>>({});
+  const [chats, setChats] = useState<Record<string, ChatThread[]>>({});
+  const [activeThread, setActiveThread] = useState<Record<string, string>>({});
+  const chatsLoaded = useRef(false);
   const [dismissedStart, setDismissedStart] = useState<Record<string, true>>({});
   const [library, setLibrary] = useState<LibraryItem[]>([]);
   const libraryRef = useRef<LibraryItem[]>([]);
   const [trace, setTrace] = useState<TraceTarget | null>(null);
+  const [mathTarget, setMathTarget] = useState<MathTarget | null>(null);
+  const threadRef = useRef<Record<string, string | null>>({});
   const [reviews, setReviews] = useState<ClaimReview[]>([]);
   const [exportOpen, setExportOpen] = useState(false);
+  const [profile, setProfile] = useState<Profile>(DEFAULT_PROFILE);
+  const [settingsTab, setSettingsTab] = useState<"profil" | "menulis" | "tampilan" | "data" | null>(null);
   libraryRef.current = library;
 
   const docsRef = useRef(docs);
@@ -232,6 +248,16 @@ export function Workspace() {
       }),
       GhostText,
       CitationNode,
+      Image.configure({
+        allowBase64: true,
+        HTMLAttributes: { class: "doc-image" },
+        resize: { enabled: true, directions: ["bottom-right", "bottom-left"], minWidth: 80, alwaysPreserveAspectRatio: true },
+      }),
+      Mathematics.configure({
+        katexOptions: { throwOnError: false },
+        blockOptions: { onClick: (node, pos) => setMathTarget({ latex: node.attrs.latex as string, inline: false, pos }) },
+        inlineOptions: { onClick: (node, pos) => setMathTarget({ latex: node.attrs.latex as string, inline: true, pos }) },
+      }),
     ],
     editorProps: {
       attributes: {
@@ -292,6 +318,9 @@ export function Workspace() {
     listLibrary()
       .then(setLibrary)
       .catch(() => {});
+    setProfile(loadProfile());
+    setChats(loadChats());
+    chatsLoaded.current = true;
     const ac = window.localStorage.getItem(AUTOCOMPLETE_KEY);
     if (ac !== null) setAutocomplete(ac === "on");
     if (window.innerWidth < 1024) {
@@ -454,6 +483,120 @@ export function Workspace() {
     showToast(`Sitasi diperbarui menjadi ${editor.state.doc.nodeAt(pos)?.attrs.label ?? ""}.`);
   };
 
+  /* ---------- Profil & pengaturan ---------- */
+
+  const changeProfile = (p: Profile) => {
+    setProfile(p);
+    saveProfile(p);
+  };
+
+  // Simpan percakapan (ditunda sedikit agar streaming tidak menulis berulang-ulang).
+  useEffect(() => {
+    if (!chatsLoaded.current) return;
+    const t = setTimeout(() => saveChats(chats), 600);
+    return () => clearTimeout(t);
+  }, [chats]);
+
+  const attachPdf = async (file: File) => {
+    const item = await readPdf(file);
+    await saveItem(item);
+    await saveFile(item.id, file).catch(() => {});
+    setLibrary((prev) => [item, ...prev]);
+    return item;
+  };
+
+  // Tema gelap hanya berlaku di ruang kerja; dilepas lagi saat keluar.
+  useEffect(() => {
+    const root = document.documentElement;
+    const apply = () => root.classList.toggle("dark", isDark(profile));
+    apply();
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    mq.addEventListener("change", apply);
+    return () => {
+      mq.removeEventListener("change", apply);
+      root.classList.remove("dark");
+    };
+  }, [profile]);
+
+  const insertImage = async (file: File) => {
+    if (!editor) return;
+    try {
+      const img = await imageFromFile(file);
+      editor
+        .chain()
+        .focus()
+        .setImage({ src: img.src, alt: file.name.replace(/\.[^.]+$/, ""), width: Math.min(img.width, 520) })
+        .run();
+    } catch (e) {
+      showToast((e as Error).message || "Gambar tidak bisa dibaca.");
+    }
+  };
+
+  const saveMath = (latex: string, inline: boolean) => {
+    if (!editor || !mathTarget) return;
+    const t = mathTarget;
+    setMathTarget(null);
+    const c = editor.chain().focus();
+    if (t.pos != null) {
+      // Ganti jenis (sebaris ↔ baris sendiri) = hapus lalu sisipkan di tempat yang sama.
+      if (t.inline === inline) {
+        (inline ? c.updateInlineMath({ latex, pos: t.pos }) : c.updateBlockMath({ latex, pos: t.pos })).run();
+      } else {
+        (t.inline ? c.deleteInlineMath({ pos: t.pos }) : c.deleteBlockMath({ pos: t.pos }))
+          [inline ? "insertInlineMath" : "insertBlockMath"]({ latex, pos: t.pos })
+          .run();
+      }
+    } else {
+      (inline ? c.insertInlineMath({ latex }) : c.insertBlockMath({ latex })).run();
+    }
+  };
+
+  const deleteMath = () => {
+    if (!editor || mathTarget?.pos == null) return;
+    const t = mathTarget;
+    setMathTarget(null);
+    const c = editor.chain().focus();
+    (t.inline ? c.deleteInlineMath({ pos: t.pos }) : c.deleteBlockMath({ pos: t.pos })).run();
+  };
+
+  const backup = () => {
+    const data = { app: "cumlaude", version: 1, exportedAt: new Date().toISOString(), profile, docs: docsRef.current };
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `cadangan-cumlaude-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    showToast("Cadangan diunduh.");
+  };
+
+  const restore = async (file: File) => {
+    try {
+      const data = JSON.parse(await file.text()) as { app?: string; docs?: CumlaudeDoc[]; profile?: Profile };
+      if (data.app !== "cumlaude" || !Array.isArray(data.docs)) throw new Error();
+      // Gabungkan: naskah dengan id sama diganti versi cadangan, sisanya tetap.
+      const byId = new Map(docsRef.current.map((d) => [d.id, d]));
+      for (const d of data.docs) byId.set(d.id, d);
+      const next = [...byId.values()];
+      setDocs(next);
+      saveDocs(next);
+      if (data.profile) changeProfile({ ...DEFAULT_PROFILE, ...data.profile });
+      showToast(`${data.docs.length} naskah dipulihkan.`);
+      setSettingsTab(null);
+    } catch {
+      showToast("Berkas cadangan tidak dikenali.");
+    }
+  };
+
+  const wipe = async () => {
+    window.localStorage.clear();
+    await new Promise((r) => {
+      const req = indexedDB.deleteDatabase("cumlaude");
+      req.onsuccess = req.onerror = req.onblocked = () => r(null);
+    });
+    window.location.reload();
+  };
+
   /* ---------- Review klaim ---------- */
 
   const runReview = useCallback(() => {
@@ -546,16 +689,54 @@ export function Workspace() {
   /* ---------- Render ---------- */
 
   const citedWorks = activeDoc ? citedIds.map((id) => activeDoc.sources[id]).filter((w): w is Work => Boolean(w)) : [];
-  const chatMessages = (activeId && chats[activeId]) || [];
+  const docThreads = (activeId && chats[activeId]) || [];
+  const currentThread = (activeId && docThreads.find((t) => t.id === activeThread[activeId])) || docThreads[0] || null;
+  const chatMessages = currentThread?.messages ?? [];
+  // Jawaban AI mengalir lewat closure lama; ref ini memastikan semua potongan masuk ke percakapan yang sama.
+  if (activeId) threadRef.current[activeId] = currentThread?.id ?? null;
   const setChatMessages = (updater: (prev: ChatMessage[]) => ChatMessage[]) => {
     const id = activeRef.current;
     if (!id) return;
-    setChats((prev) => ({ ...prev, [id]: updater(prev[id] ?? []) }));
+    let threadId = threadRef.current[id];
+    if (!threadId) {
+      threadId = newId();
+      threadRef.current[id] = threadId;
+      const tid = threadId;
+      setActiveThread((a) => ({ ...a, [id]: tid }));
+    }
+    const tid = threadId;
+    setChats((prev) => {
+      const list = prev[id] ?? [];
+      const old = list.find((t) => t.id === tid);
+      const messages = updater(old?.messages ?? []);
+      const thread: ChatThread = { id: tid, title: threadTitle(messages), messages, updatedAt: Date.now() };
+      return { ...prev, [id]: [thread, ...list.filter((t) => t.id !== tid)] };
+    });
   };
-  const getSources = (query: string) => {
+  const newThread = () => {
+    if (!activeId) return;
+    const id = newId();
+    threadRef.current[activeId] = id;
+    setChats((prev) => ({ ...prev, [activeId]: [{ id, title: "Percakapan baru", messages: [], updatedAt: Date.now() }, ...(prev[activeId] ?? []).filter((t) => t.messages.length)] }));
+    setActiveThread((a) => ({ ...a, [activeId]: id }));
+  };
+  const deleteThread = (threadId: string) => {
+    if (!activeId) return;
+    setChats((prev) => ({ ...prev, [activeId]: (prev[activeId] ?? []).filter((t) => t.id !== threadId) }));
+  };
+
+  const getSources = (query: string, focusIds: string[] = []) => {
     if (!library.length) return "";
     const q = query + " " + (activeDoc?.title ?? "");
-    return formatSources(library, searchChunks(library, q, 8));
+    const focus = library.filter((it) => focusIds.includes(it.id));
+    if (!focus.length) return formatSources(library, searchChunks(library, q, 8));
+    // File yang dilampirkan di percakapan didahulukan.
+    // Pertanyaan umum ("ringkas lampiran ini") tidak cocok dengan kata apa pun: kirim bagian awal berkasnya.
+    const hits = searchChunks(focus, q, 6);
+    const opening = focus.flatMap((it) => chunkItem(it).slice(0, 4)).filter((c) => !hits.some((h) => h.itemId === c.itemId && h.text === c.text));
+    const first = [...hits, ...opening].slice(0, 6);
+    const rest = searchChunks(library, q, 6).filter((c) => !first.some((f) => f.itemId === c.itemId && f.page === c.page && f.text === c.text));
+    return formatSources(library, [...first, ...rest].slice(0, 9), 11000);
   };
 
   const getContext = () => {
@@ -582,6 +763,13 @@ export function Workspace() {
               onDelete={handleDelete}
               onClose={() => setSidebarOpen(false)}
               outline={editor ? <OutlinePanel editor={editor} /> : null}
+              profileSlot={
+                <ProfileMenu
+                  profile={profile}
+                  onOpenSettings={(t) => setSettingsTab(t ?? "profil")}
+                  onToggleDark={() => changeProfile({ ...profile, theme: isDark(profile) ? "light" : "dark" })}
+                />
+              }
             />
           </div>
         </>
@@ -634,7 +822,7 @@ export function Workspace() {
                             .then(() => showToast("Naskah diunduh sebagai Word."))
                             .catch(() => showToast("Gagal membuat berkas Word. Coba lagi."));
                         } else {
-                          exportPdf(activeDoc.title, editor.getHTML(), citedWorks, citeStyle, citedIds);
+                          void exportPdf(activeDoc.title, editor.getHTML(), citedWorks, citeStyle, citedIds);
                         }
                       }}
                       className="block w-full rounded-lg px-3 py-2 text-left hover:bg-mist"
@@ -647,6 +835,15 @@ export function Workspace() {
               </>
             )}
           </div>
+          <button
+            data-testid="open-settings"
+            onClick={() => setSettingsTab("profil")}
+            className="rounded-md p-2 text-slate-500 transition hover:bg-slate-100 hover:text-slate-800"
+            aria-label="Pengaturan"
+            title="Pengaturan"
+          >
+            <Settings size={17} />
+          </button>
           <button
             data-testid="toggle-panel"
             onClick={() => setPanelOpen((v) => !v)}
@@ -662,7 +859,12 @@ export function Workspace() {
         <div className="flex-1 overflow-y-auto" id="canvas-scroll">
           <div className="mx-auto w-full max-w-[760px] px-6 pb-32 pt-6 sm:px-10">
             {activeDoc && !activeDoc.title && words === 0 && !dismissedStart[activeDoc.id] && (
-              <StartPanel key={activeDoc.id} onUse={applyOutline} onBlank={dismissStart} />
+              <StartPanel
+                key={activeDoc.id}
+                onUse={applyOutline}
+                onBlank={dismissStart}
+                defaults={{ kind: profile.defaultKind, chapters: profile.defaultChapters, style: profile.defaultStyle, guide: profile.guide }}
+              />
             )}
             {activeDoc && (
               <textarea
@@ -688,7 +890,7 @@ export function Workspace() {
             )}
             {editor && (
               <div className="sticky top-0 z-20 -mx-2 mt-3 bg-gradient-to-b from-paper via-paper to-paper/0 px-2 pb-2 pt-1">
-                <EditorToolbar editor={editor} />
+                <EditorToolbar editor={editor} onImage={insertImage} onFormula={() => setMathTarget({ latex: "", inline: false })} />
               </div>
             )}
             <div className="mt-2">
@@ -724,6 +926,30 @@ export function Workspace() {
             </span>
           </button>
         </footer>
+
+        {settingsTab && (
+          <SettingsDialog
+            profile={profile}
+            onChange={changeProfile}
+            onClose={() => setSettingsTab(null)}
+            initialTab={settingsTab}
+            docCount={docs.length}
+            libraryCount={library.length}
+            onBackup={backup}
+            onRestore={(f) => void restore(f)}
+            onWipe={() => void wipe()}
+          />
+        )}
+
+        {mathTarget && (
+          <MathDialog
+            key={mathTarget.pos ?? "new"}
+            target={mathTarget}
+            onClose={() => setMathTarget(null)}
+            onSave={saveMath}
+            onDelete={deleteMath}
+          />
+        )}
 
         {toast && (
           <div
@@ -813,6 +1039,12 @@ export function Workspace() {
                   key={activeId ?? "none"}
                   messages={chatMessages}
                   setMessages={setChatMessages}
+                  threads={docThreads}
+                  activeThreadId={currentThread?.id ?? null}
+                  onNewThread={newThread}
+                  onSelectThread={(tid) => activeId && setActiveThread((a) => ({ ...a, [activeId]: tid }))}
+                  onDeleteThread={deleteThread}
+                  onAttach={attachPdf}
                   getContext={getContext}
                   getSources={getSources}
                   libraryCount={library.length}

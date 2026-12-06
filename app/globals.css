@@ -333,3 +333,124 @@ body {
   background: rgb(17 98 172 / 0.08);
   pointer-events: none;
 }
+
+/* ---------- Mode gelap (ruang kerja saja) ----------
+   Palet Tailwind dipetakan ulang ke nada gelap, jadi kelas yang ada otomatis ikut. */
+/* Gambar dan rumus di naskah */
+.cumlaude-prose img.doc-image,
+.cumlaude-prose [data-resize-container] {
+  display: block;
+  margin: 1rem auto;
+  max-width: 100%;
+}
+.cumlaude-prose img.doc-image {
+  height: auto;
+  border-radius: 4px;
+}
+.cumlaude-prose .ProseMirror-selectednode img.doc-image,
+.cumlaude-prose img.doc-image.ProseMirror-selectednode {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 3px;
+}
+.cumlaude-prose [data-resize-handle] {
+  width: 12px;
+  height: 12px;
+  background: var(--color-primary);
+  border: 2px solid #fff;
+  border-radius: 3px;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.cumlaude-prose [data-resize-container]:hover [data-resize-handle],
+.cumlaude-prose .ProseMirror-selectednode [data-resize-handle] {
+  opacity: 1;
+}
+.cumlaude-prose [data-type="block-math"] {
+  margin: 0.9rem 0;
+  padding: 0.4rem 0.6rem;
+  text-align: center;
+  border-radius: 6px;
+  cursor: pointer;
+  overflow-x: auto;
+}
+.cumlaude-prose [data-type="inline-math"] {
+  padding: 0 2px;
+  border-radius: 3px;
+  cursor: pointer;
+}
+.cumlaude-prose [data-type="block-math"]:hover,
+.cumlaude-prose [data-type="inline-math"]:hover,
+.cumlaude-prose [data-type$="-math"].ProseMirror-selectednode {
+  background: var(--color-accent-soft);
+}
+.cumlaude-prose .katex {
+  font-size: 1.08em;
+}
+
+.dark {
+  color-scheme: dark;
+  --color-white: #19202a;
+  --color-paper: #11161d;
+  --color-mist: #161c24;
+  --color-canvas: #0e1217;
+  --color-ink: #e6ebf1;
+  --color-secondary: #2b3543;
+  --color-highlight: #6f8db0;
+  --color-accent-soft: #19304a;
+  --color-ghost: #6d7a8b;
+  --color-accent: #6aa8ee;
+  --color-slate-50: #1b222b;
+  --color-slate-100: #212934;
+  --color-slate-200: #2a3340;
+  --color-slate-300: #3a4554;
+  --color-slate-400: #7c899a;
+  --color-slate-500: #94a0b0;
+  --color-slate-600: #afb9c6;
+  --color-slate-700: #c8d0da;
+  --color-slate-800: #dce2e9;
+  --color-slate-900: #eef1f5;
+  --color-red-50: #3a1d1f;
+  --color-red-200: #5b2b2e;
+  --color-red-300: #7a3a3e;
+  --color-red-700: #f2a3a3;
+  --color-red-800: #f6b8b8;
+  --color-amber-50: #2e2511;
+  --color-amber-200: #574616;
+  --color-amber-700: #ecc76f;
+  --color-amber-800: #f0d28a;
+  --color-emerald-50: #10291f;
+  --color-emerald-200: #1f4d39;
+  --color-emerald-300: #2a6a4e;
+  --color-emerald-700: #74d6a9;
+}
+/* Teks putih di atas tombol biru dan gelembung gelap tetap putih */
+.dark .text-white {
+  color: #fff;
+}
+/* Biru resmi tetap untuk latar tombol; teks biru dicerahkan agar terbaca di latar gelap */
+.dark .text-primary {
+  color: #6aa8ee;
+}
+.dark .bg-ink {
+  background-color: #2a3544;
+}
+.dark .cumlaude-prose blockquote {
+  color: #a9b4c2;
+}
+.dark .cumlaude-prose p.is-editor-empty:first-child::before,
+.dark .cumlaude-prose .is-empty::before {
+  color: #5f6b7b;
+}
+.dark .cumlaude-prose .cite {
+  background: linear-gradient(transparent 55%, rgba(106, 168, 238, 0.24) 55%);
+}
+.dark .cumlaude-prose th,
+.dark .cumlaude-prose td {
+  border-color: #33404f;
+}
+.dark .cumlaude-prose th {
+  background: #1b232d;
+}
+.dark ::selection {
+  background: rgba(106, 168, 238, 0.3);
+}

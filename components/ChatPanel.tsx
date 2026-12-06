@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ArrowUp, Loader2, MessageSquareText, Square } from "lucide-react";
+import { ArrowUp, FileText, History, Loader2, MessageSquareText, Paperclip, Plus, Square, Trash2, X } from "lucide-react";
+import type { ChatThread } from "@/lib/chats";
 import type { ChatMessage } from "@/lib/types";
 import { callAi } from "@/lib/ai-client";
 import type { LibraryItem } from "@/lib/library";
@@ -13,7 +14,14 @@ interface Props {
   setMessages: (updater: (prev: ChatMessage[]) => ChatMessage[]) => void;
   getContext: () => string;
   /** Potongan pustaka PDF yang relevan dengan pertanyaan, atau "" bila pustaka kosong. */
-  getSources?: (query: string) => string;
+  getSources?: (query: string, focusIds?: string[]) => string;
+  threads?: ChatThread[];
+  activeThreadId?: string | null;
+  onNewThread?: () => void;
+  onSelectThread?: (id: string) => void;
+  onDeleteThread?: (id: string) => void;
+  /** Lampirkan PDF: masuk pustaka, lalu jadi sumber utama pertanyaan berikutnya */
+  onAttach?: (file: File) => Promise<LibraryItem>;
   libraryCount?: number;
   library?: LibraryItem[];
   /** Buka PDF sumber di halaman yang dirujuk jawaban AI */
@@ -73,8 +81,50 @@ function withRefs(text: string, library: LibraryItem[], onTrace?: (t: TraceTarge
 
 const SUGGESTIONS = ["Buatkan kerangka tulisan ini", "Periksa alur argumen saya", "Ringkas naskah ini dalam 3 poin"];
 
-export function ChatPanel({ messages, setMessages, getContext, getSources, libraryCount = 0, library = [], onTrace }: Props) {
+function ago(t: number) {
+  const m = Math.round((Date.now() - t) / 60000);
+  if (m < 1) return "baru saja";
+  if (m < 60) return `${m} mnt lalu`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `${h} jam lalu`;
+  return new Date(t).toLocaleDateString("id-ID", { day: "numeric", month: "short" });
+}
+
+export function ChatPanel({
+  messages,
+  setMessages,
+  getContext,
+  getSources,
+  libraryCount = 0,
+  library = [],
+  onTrace,
+  threads = [],
+  activeThreadId = null,
+  onNewThread,
+  onSelectThread,
+  onDeleteThread,
+  onAttach,
+}: Props) {
   const [input, setInput] = useState("");
+  const [showHistory, setShowHistory] = useState(false);
+  const [useDoc, setUseDoc] = useState(true);
+  const [attached, setAttached] = useState<LibraryItem[]>([]);
+  const [attaching, setAttaching] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  async function attach(file: File) {
+    if (!onAttach) return;
+    setError(null);
+    setAttaching(true);
+    try {
+      const item = await onAttach(file);
+      setAttached((a) => [...a.filter((x) => x.id !== item.id), item]);
+    } catch {
+      setError("Berkas ini tidak bisa dibaca. Lampirkan PDF yang berisi teks (bukan hasil pindai).");
+    } finally {
+      setAttaching(false);
+    }
+  }
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -96,7 +146,12 @@ export function ChatPanel({ messages, setMessages, getContext, getSources, libra
     abortRef.current = ctrl;
     try {
       await callAi(
-        { mode: "chat", messages: history, context: getContext(), sources: getSources?.(content) || undefined },
+        {
+          mode: "chat",
+          messages: history,
+          context: useDoc ? getContext() : "",
+          sources: getSources?.(content, attached.map((a) => a.id)) || undefined,
+        },
         {
           signal: ctrl.signal,
           onChunk: (full) =>
@@ -119,7 +174,75 @@ export function ChatPanel({ messages, setMessages, getContext, getSources, libra
   }
 
   return (
-    <div className="flex h-full flex-col">
+    <div className="relative flex h-full flex-col">
+      <div className="flex items-center gap-1 border-b border-secondary/70 px-3 py-1.5">
+        <p className="min-w-0 flex-1 truncate text-[12.5px] font-medium text-slate-600" data-testid="chat-title">
+          {threads.find((t) => t.id === activeThreadId)?.title ?? "Percakapan baru"}
+        </p>
+        <button
+          type="button"
+          data-testid="chat-history"
+          onClick={() => setShowHistory((v) => !v)}
+          aria-expanded={showHistory}
+          title="Riwayat percakapan"
+          className={`inline-flex h-8 items-center gap-1 rounded-lg px-2 text-[12px] transition hover:bg-canvas ${showHistory ? "bg-canvas text-primary" : "text-slate-500"}`}
+        >
+          <History size={14} />
+          {threads.length > 0 && <span>{threads.length}</span>}
+        </button>
+        <button
+          type="button"
+          data-testid="chat-new"
+          onClick={() => {
+            onNewThread?.();
+            setAttached([]);
+            setShowHistory(false);
+          }}
+          disabled={busy}
+          title="Chat baru"
+          className="inline-flex h-8 items-center gap-1 rounded-lg px-2 text-[12px] font-medium text-primary transition hover:bg-accent-soft/60 disabled:opacity-40"
+        >
+          <Plus size={14} /> Chat baru
+        </button>
+      </div>
+      {showHistory && (
+        <div className="absolute inset-x-0 top-[45px] bottom-0 z-10 overflow-y-auto bg-white px-3 py-3" data-testid="chat-history-list">
+          <p className="mb-2 px-1 text-[12px] font-medium text-slate-500">Percakapan untuk naskah ini</p>
+          {threads.length === 0 ? (
+            <p className="px-1 py-6 text-center text-[13px] text-slate-500">Belum ada percakapan. Ketik pertanyaan pertama Anda di bawah.</p>
+          ) : (
+            <ul className="space-y-1">
+              {threads.map((t) => (
+                <li key={t.id} className="group flex items-center gap-1">
+                  <button
+                    type="button"
+                    data-testid="chat-thread"
+                    onClick={() => {
+                      onSelectThread?.(t.id);
+                      setShowHistory(false);
+                    }}
+                    className={`min-w-0 flex-1 rounded-lg px-2.5 py-2 text-left transition hover:bg-canvas ${t.id === activeThreadId ? "bg-accent-soft/50" : ""}`}
+                  >
+                    <span className="block truncate text-[13px] text-slate-800">{t.title}</span>
+                    <span className="block text-[11px] text-slate-400">
+                      {t.messages.filter((m) => m.role === "user").length} pertanyaan, {ago(t.updatedAt)}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="chat-thread-delete"
+                    onClick={() => onDeleteThread?.(t.id)}
+                    title="Hapus percakapan"
+                    className="grid h-8 w-8 place-items-center rounded-lg text-slate-400 opacity-0 transition hover:bg-red-50 hover:text-red-600 focus:opacity-100 group-hover:opacity-100"
+                  >
+                    <Trash2 size={13} />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
       <div className="flex-1 overflow-y-auto px-4 py-4" data-testid="chat-log">
         {messages.length === 0 ? (
           <div className="mt-6 text-center">
@@ -180,7 +303,71 @@ export function ChatPanel({ messages, setMessages, getContext, getSources, libra
             Menjawab dari naskah + {libraryCount} PDF di pustaka, lengkap dengan halaman rujukan.
           </p>
         )}
+        <div className="mb-2 flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            data-testid="chat-use-doc"
+            aria-pressed={useDoc}
+            onClick={() => setUseDoc((v) => !v)}
+            title={useDoc ? "AI membaca naskah yang dibuka. Klik untuk mematikan." : "AI tidak membaca naskah. Klik untuk menyalakan."}
+            className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11.5px] transition ${
+              useDoc ? "border-primary/30 bg-accent-soft/60 text-primary" : "border-secondary/70 text-slate-400 line-through"
+            }`}
+          >
+            <FileText size={11} /> Naskah ini
+          </button>
+          {attached.map((a) => (
+            <span
+              key={a.id}
+              data-testid="chat-attached"
+              className="inline-flex max-w-[200px] items-center gap-1 rounded-full border border-secondary/70 bg-white px-2 py-0.5 text-[11.5px] text-slate-600"
+            >
+              <Paperclip size={11} className="shrink-0" />
+              <span className="truncate">{a.title}</span>
+              <button
+                type="button"
+                aria-label={`Lepas ${a.title}`}
+                onClick={() => setAttached((x) => x.filter((y) => y.id !== a.id))}
+                className="shrink-0 text-slate-400 hover:text-slate-700"
+              >
+                <X size={11} />
+              </button>
+            </span>
+          ))}
+          {attaching && (
+            <span className="inline-flex items-center gap-1 text-[11.5px] text-slate-500">
+              <Loader2 size={11} className="animate-spin" /> Membaca PDF…
+            </span>
+          )}
+        </div>
         <div className="flex items-end gap-2 rounded-xl border border-secondary/70 bg-white p-1.5 focus-within:border-accent/50 focus-within:ring-4 focus-within:ring-accent/10">
+          {onAttach && (
+            <>
+              <button
+                type="button"
+                data-testid="chat-attach"
+                onClick={() => fileRef.current?.click()}
+                disabled={attaching}
+                title="Lampirkan PDF"
+                aria-label="Lampirkan PDF"
+                className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-slate-500 transition hover:bg-canvas hover:text-primary disabled:opacity-40"
+              >
+                <Paperclip size={16} />
+              </button>
+              <input
+                ref={fileRef}
+                type="file"
+                accept="application/pdf,.pdf"
+                hidden
+                data-testid="chat-attach-input"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  e.target.value = "";
+                  if (f) void attach(f);
+                }}
+              />
+            </>
+          )}
           <textarea
             data-testid="chat-input"
             value={input}
@@ -192,7 +379,7 @@ export function ChatPanel({ messages, setMessages, getContext, getSources, libra
               }
             }}
             rows={1}
-            placeholder={libraryCount > 0 ? "Tanya tentang naskah atau PDF Anda…" : "Tanya tentang naskah Anda…"}
+            placeholder={libraryCount > 0 ? "Tanya naskah atau PDF…" : "Tanya tentang naskah…"}
             className="max-h-32 min-h-[36px] flex-1 resize-none bg-transparent px-2 py-2 text-sm text-slate-800 outline-none placeholder:text-slate-400"
           />
           {busy ? (
