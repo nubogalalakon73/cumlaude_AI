@@ -1,11 +1,19 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { FileText, Loader2, RotateCcw, Sparkles, X } from "lucide-react";
+import { ChevronDown, FileText, Loader2, RotateCcw, Sparkles, X } from "lucide-react";
 import { callAi } from "@/lib/ai-client";
 import { parseOutline, type OutlineItem } from "@/lib/outline";
 
-const KINDS = ["Skripsi", "Tesis", "Artikel jurnal", "Makalah", "Esai"] as const;
+const KINDS = ["Skripsi", "Tesis", "Disertasi", "Artikel jurnal", "Makalah", "Esai"] as const;
+type Kind = (typeof KINDS)[number];
+const THESIS: Kind[] = ["Skripsi", "Tesis", "Disertasi"];
+const CHAPTERS = [
+  { value: null, label: "Otomatis" },
+  { value: 4, label: "4 bab" },
+  { value: 5, label: "5 bab" },
+  { value: 6, label: "6 bab" },
+] as const;
 const STYLES = [
   { id: "apa", label: "APA 7", ready: true },
   { id: "mla", label: "MLA", ready: false },
@@ -21,7 +29,11 @@ interface Props {
 /** Panel awal dokumen baru: topik, jenis naskah, gaya sitasi, lalu kerangka dari AI. */
 export function StartPanel({ onUse, onBlank }: Props) {
   const [topic, setTopic] = useState("");
-  const [kind, setKind] = useState<(typeof KINDS)[number]>("Skripsi");
+  const [kind, setKind] = useState<Kind>("Skripsi");
+  const [chapters, setChapters] = useState<number | null>(null);
+  const [guide, setGuide] = useState("");
+  const [guideOpen, setGuideOpen] = useState(false);
+  const isThesis = THESIS.includes(kind);
   const [items, setItems] = useState<OutlineItem[] | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -37,7 +49,11 @@ export function StartPanel({ onUse, onBlank }: Props) {
     setItems([]);
     try {
       const full = await callAi(
-        { mode: "outline", text: topic.trim(), context: kind },
+        {
+          mode: "outline",
+          text: topic.trim(),
+          context: JSON.stringify({ kind, chapters: isThesis ? chapters : null, guide: guide.trim() }),
+        },
         { signal: ctrl.signal, onChunk: (t) => setItems(parseOutline(t)) },
       );
       const parsed = parseOutline(full);
@@ -113,6 +129,60 @@ export function StartPanel({ onUse, onBlank }: Props) {
             ))}
           </div>
         </div>
+      </div>
+
+      <div className="mt-4">
+        <div className="text-[13px] font-semibold text-slate-600">Sistematika</div>
+        {isThesis ? (
+          <div className="mt-1.5 flex flex-wrap items-center gap-1.5" role="radiogroup" aria-label="Jumlah bab">
+            {CHAPTERS.map((c) => (
+              <button
+                key={c.label}
+                role="radio"
+                aria-checked={chapters === c.value}
+                disabled={!!guide.trim()}
+                onClick={() => setChapters(c.value)}
+                className={`rounded-full border px-3 py-1 text-[13px] font-medium transition disabled:opacity-40 ${chapters === c.value ? "border-primary bg-primary text-white" : "border-secondary text-slate-600 hover:border-primary hover:text-primary"}`}
+              >
+                {c.label}
+              </button>
+            ))}
+            <span className="ml-1 text-[12px] text-slate-400">
+              {chapters === null ? (kind === "Disertasi" ? "biasanya 6 bab" : "biasanya 5 bab") : "Pendahuluan sampai Penutup"}
+            </span>
+          </div>
+        ) : (
+          <p className="mt-1.5 text-[13px] text-slate-500">
+            Struktur artikel ilmiah (IMRaD): Abstrak, Pendahuluan, Metode, Hasil, Pembahasan, Kesimpulan. Pakai template jurnal tujuan? Tempel di bawah.
+          </p>
+        )}
+        <button
+          type="button"
+          data-testid="toggle-guide"
+          onClick={() => setGuideOpen((v) => !v)}
+          aria-expanded={guideOpen}
+          className="mt-3 inline-flex items-center gap-1 text-[13px] font-semibold text-primary hover:underline"
+        >
+          <ChevronDown size={14} className={`transition-transform ${guideOpen ? "rotate-180" : ""}`} />
+          {isThesis ? "Tempel sistematika dari pedoman kampus Anda" : "Tempel struktur dari template jurnal tujuan"}
+        </button>
+        {guideOpen && (
+          <div className="mt-2">
+            <textarea
+              data-testid="start-guide"
+              rows={5}
+              value={guide}
+              onChange={(e) => setGuide(e.target.value)}
+              placeholder={
+                isThesis
+                  ? "Contoh:\nBAB I PENDAHULUAN: Latar Belakang, Rumusan Masalah, Tujuan, Manfaat\nBAB II KAJIAN PUSTAKA DAN KERANGKA PEMIKIRAN\nBAB III OBJEK DAN METODE PENELITIAN\nBAB IV HASIL PENELITIAN DAN PEMBAHASAN\nBAB V SIMPULAN DAN SARAN"
+                  : "Contoh:\nIntroduction, Literature Review, Methodology, Results and Discussion, Conclusion"
+              }
+              className="w-full resize-y rounded-lg border border-secondary bg-paper px-3.5 py-2.5 font-mono text-[13px] leading-relaxed text-ink outline-none transition placeholder:text-slate-400 focus:border-primary focus:ring-2 focus:ring-primary/15"
+            />
+            <p className="mt-1 text-[12px] text-slate-500">Kerangka akan mengikuti urutan, nama, dan penomoran bab di pedoman ini persis.</p>
+          </div>
+        )}
       </div>
 
       {items && items.length > 0 && (

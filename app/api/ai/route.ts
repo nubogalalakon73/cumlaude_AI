@@ -28,12 +28,34 @@ const PROMPTS: Record<Exclude<AiMode, "chat" | "outline">, string> = {
 
 const OUTLINE_PROMPT =
   IDENTITY +
-  "\n\nTugas: susun kerangka naskah akademik berdasarkan topik dan jenis naskah dari penulis. " +
-  "Ikuti struktur yang lazim di perguruan tinggi Indonesia untuk jenis naskah itu (misalnya skripsi: BAB I Pendahuluan sampai BAB V Penutup). " +
+  "\n\nTugas: susun kerangka naskah akademik berdasarkan topik, jenis naskah, dan aturan sistematika dari penulis. " +
   "Format keluaran WAJIB, satu entri per baris, tanpa teks lain:\n" +
-  "# Judul bab (contoh: # BAB I PENDAHULUAN)\n" +
-  "## Judul subbab bernomor (contoh: ## 1.1 Latar Belakang)\n" +
-  "Sesuaikan judul subbab dengan topik, tetapi jangan menulis isi paragraf, data, atau referensi. Maksimal 6 bab dan 6 subbab per bab.";
+  "# Judul bab atau bagian utama\n" +
+  "## Judul subbab bernomor\n" +
+  "Sesuaikan judul subbab dengan topik, tetapi jangan menulis isi paragraf, data, atau referensi. Maksimal 8 bagian utama dan 8 subbab per bagian.";
+
+const JOURNAL = /artikel|jurnal|makalah|esai/i;
+
+/** Aturan sistematika: pedoman tempelan menang, lalu jumlah bab, lalu kebiasaan umum. */
+function outlineRules(kind: string, chapters: number | null, guide: string): string {
+  if (guide) {
+    return (
+      "Ikuti PERSIS sistematika dari pedoman berikut: jumlah bab, urutan, penomoran, dan nama bab/subbab. " +
+      "Hanya sesuaikan isi judul subbab dengan topik bila pedoman memberi ruang.\n<pedoman>\n" + guide + "\n</pedoman>"
+    );
+  }
+  if (JOURNAL.test(kind)) {
+    return (
+      "Gunakan struktur artikel jurnal IMRaD tanpa kata BAB: Abstrak, Pendahuluan, Metode, Hasil, Pembahasan, Kesimpulan, Daftar Pustaka. " +
+      "Penomoran bagian memakai angka Arab (1. Pendahuluan, 2. Metode, dst.), kecuali Abstrak dan Daftar Pustaka."
+    );
+  }
+  const n = chapters ?? (/disertasi/i.test(kind) ? 6 : 5);
+  return (
+    `Gunakan TEPAT ${n} bab dengan penomoran Romawi (BAB I sampai BAB ${["", "I", "II", "III", "IV", "V", "VI", "VII", "VIII"][n]}), ` +
+    "mengikuti kebiasaan perguruan tinggi Indonesia: bab pertama Pendahuluan dan bab terakhir Penutup (Kesimpulan dan Saran)."
+  );
+}
 
 const CHAT_PROMPT =
   IDENTITY +
@@ -94,10 +116,18 @@ export async function POST(req: Request) {
   } else if (mode === "outline") {
     const topic = (body.text ?? "").trim().slice(0, 500);
     if (!topic) return jsonError(400, "Topik naskah kosong.");
-    const kind = (body.context ?? "Skripsi").slice(0, 60);
-    system = OUTLINE_PROMPT;
+    let opts: { kind?: string; chapters?: number | null; guide?: string } = {};
+    try {
+      opts = JSON.parse(body.context ?? "{}");
+    } catch {
+      opts = { kind: body.context };
+    }
+    const kind = String(opts.kind || "Skripsi").slice(0, 60);
+    const chapters = typeof opts.chapters === "number" && opts.chapters >= 3 && opts.chapters <= 8 ? Math.round(opts.chapters) : null;
+    const guide = String(opts.guide || "").trim().slice(0, 6000);
+    system = OUTLINE_PROMPT + "\n\nAturan sistematika:\n" + outlineRules(kind, chapters, guide);
     messages = [{ role: "user", content: `Jenis naskah: ${kind}\nTopik: <topik>${topic}</topik>` }];
-    maxTokens = 2048;
+    maxTokens = 3000;
     effort = "low";
   } else {
     const text = (body.text ?? "").trim();

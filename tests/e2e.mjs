@@ -486,10 +486,17 @@ await test("Dokumen baru: panel awal menyusun kerangka bab dengan AI", async () 
   assert(await page.getByTestId("make-outline").isDisabled(), "tombol mati sebelum topik diisi");
   await page.getByTestId("start-topic").fill("literasi digital mahasiswa");
   await panel.getByRole("radio", { name: "Artikel jurnal" }).click();
+  assert(await panel.getByText(/IMRaD/).isVisible(), "artikel jurnal memakai IMRaD");
+  await panel.getByRole("radio", { name: "Tesis" }).click();
+  await panel.getByRole("radio", { name: "4 bab" }).click();
+  await page.getByTestId("toggle-guide").click();
+  await page.getByTestId("start-guide").fill("BAB I PENDAHULUAN\nBAB II KAJIAN PUSTAKA");
+  assert(await panel.getByRole("radio", { name: "5 bab" }).isDisabled(), "jumlah bab dikunci saat pedoman diisi");
   await page.getByTestId("make-outline").click();
   await page.getByTestId("outline-preview").waitFor();
   const call = aiCalls.findLast((c) => c.mode === "outline");
-  assert(call.text === "literasi digital mahasiswa" && call.context === "Artikel jurnal", JSON.stringify(call));
+  const ctx = JSON.parse(call.context);
+  assert(call.text === "literasi digital mahasiswa" && ctx.kind === "Tesis" && ctx.chapters === 4 && ctx.guide.startsWith("BAB I PENDAHULUAN"), JSON.stringify(call));
   await page.getByTestId("use-outline").click();
   await panel.waitFor({ state: "detached" });
   assert((await page.getByTestId("doc-title").inputValue()) === "Literasi digital mahasiswa", "judul terisi");
