@@ -3,29 +3,29 @@ import { ChevronDown, Menu } from "lucide-react";
 import { Logo } from "./Logo";
 
 const LINKS = [
-  ["Fitur", "#fitur"],
-  ["Cara Kerja", "#cara-kerja"],
-  ["Harga", "#harga"],
-  ["Yang Baru", "#yang-baru"],
-  ["FAQ", "#faq"],
+  ["Fitur", "/#fitur"],
+  ["Mahasiswa", "/mahasiswa"],
+  ["Peneliti", "/peneliti"],
+  ["Harga", "/harga"],
+  ["FAQ", "/#faq"],
 ] as const;
 
 const MEGA = [
   {
     title: "Alat menulis",
     links: [
-      ["Bab I", "Ghost-text yang melanjutkan kalimat", "#bab-1"],
-      ["Bab II", "Sitasi jurnal dari OpenAlex", "#bab-2"],
-      ["Bab III", "Parafrase dan perluas argumen", "#bab-3"],
-      ["Bab IV", "Asisten diskusi naskah", "#bab-4"],
+      ["Bab I", "Ghost-text yang melanjutkan kalimat", "/#bab-1"],
+      ["Bab II", "Sitasi jurnal dari OpenAlex", "/#bab-2"],
+      ["Bab III", "Parafrase dan perluas argumen", "/#bab-3"],
+      ["Bab IV", "Asisten diskusi naskah", "/#bab-4"],
     ],
   },
   {
     title: "Sumber dan integritas",
     links: [
-      ["Rujukan", "250 juta+ karya ilmiah terbuka", "#integritas"],
-      ["Gaya sitasi", "APA edisi ke-7", "#integritas"],
-      ["Privasi", "Naskah tersimpan di perangkat Anda", "#faq"],
+      ["Pustaka PDF", "Tanya, telusuri, dan review klaim", "/peneliti"],
+      ["Gaya sitasi", "APA, Harvard, Chicago, IEEE", "/#integritas"],
+      ["Privasi", "Naskah tersimpan di perangkat Anda", "/privasi"],
     ],
   },
 ] as const;
@@ -37,13 +37,13 @@ export function Navbar() {
       <div className="hidden bg-primary text-[13px] text-white/90 sm:block">
         <div className="mx-auto flex h-9 max-w-6xl items-center justify-between px-5 sm:px-8">
           <span className="flex items-center gap-5">
-            <a href="#untuk-siapa" className="hover:text-white">Mahasiswa</a>
-            <a href="#untuk-siapa" className="hover:text-white">Dosen</a>
-            <a href="#untuk-siapa" className="hover:text-white">Peneliti</a>
+            <Link href="/mahasiswa" className="hover:text-white">Mahasiswa</Link>
+            <Link href="/peneliti" className="hover:text-white">Dosen</Link>
+            <Link href="/peneliti" className="hover:text-white">Peneliti</Link>
           </span>
           <span className="flex items-center gap-5">
-            <a href="#faq" className="hover:text-white">Bantuan</a>
-            <a href="#integritas" className="hover:text-white">Integritas akademik</a>
+            <Link href="/#faq" className="hover:text-white">Bantuan</Link>
+            <Link href="/syarat#integritas" className="hover:text-white">Integritas akademik</Link>
             <Link href="/workspace" className="font-semibold text-white underline-offset-4 hover:underline">
               Masuk ruang kerja
             </Link>
@@ -57,7 +57,7 @@ export function Navbar() {
           </Link>
           <ul className="hidden items-center gap-1 text-[15px] font-semibold text-ink md:flex">
             {LINKS.map(([label, href]) =>
-              href === "#fitur" ? (
+              href === "/#fitur" ? (
                 <li key={href} className="mega group">
                   <a href={href} aria-haspopup="true" className="flex items-center gap-1 rounded-md px-3.5 py-2 transition-colors hover:bg-mist hover:text-primary group-focus-within:text-primary">
                     {label}

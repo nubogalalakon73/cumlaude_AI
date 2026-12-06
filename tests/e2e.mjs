@@ -117,10 +117,46 @@ await test("Landing: navbar sticky dan menu menuju bagian yang benar", async () 
   for (const id of ["fitur", "cara-kerja", "harga", "faq"]) {
     assert((await page.locator(`#${id}`).count()) === 1, `#${id}`);
   }
-  await page.locator("nav").getByRole("link", { name: "Harga" }).click();
-  await page.waitForTimeout(800);
+  await page.evaluate(() => window.scrollTo(0, 1800));
+  await page.waitForTimeout(300);
   const top = await page.getByTestId("navbar").boundingBox();
   assert(top.y === 0, "navbar harus menempel di atas");
+  await page.locator("nav").getByRole("link", { name: "Harga" }).click();
+  await page.waitForURL(/\/harga$/);
+  await page.getByTestId("page-harga").waitFor();
+  await page.goto(BASE);
+  await page.getByTestId("hero").waitFor();
+});
+
+await test("Halaman luar: Harga, Mahasiswa, Peneliti, Privasi, Syarat tampil utuh di desktop dan HP", async () => {
+  const pages = [
+    ["/harga", "page-harga", "Mulai gratis"],
+    ["/mahasiswa", "page-mahasiswa", "Skripsi"],
+    ["/peneliti", "page-peneliti", "klaim"],
+    ["/privasi", "page-privasi", "Kebijakan Privasi"],
+    ["/syarat", "page-syarat", "Syarat Layanan"],
+  ];
+  const mobile = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true });
+  const mp = await mobile.newPage();
+  for (const [path, id, h1] of pages) {
+    for (const p of [page, mp]) {
+      const res = await p.goto(BASE + path);
+      assert(res.status() === 200, `${path} status ${res.status()}`);
+      await p.getByTestId(id).waitFor();
+      assert((await p.locator("h1").innerText()).includes(h1), `${path} h1`);
+      await p.getByTestId("footer").waitFor();
+      const overflow = await p.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+      assert(!overflow, `${path} scroll horizontal`);
+      const broken = await p.evaluate(() => [...document.images].filter((i) => i.complete && i.naturalWidth === 0).map((i) => i.src));
+      assert(broken.length === 0, `${path} gambar rusak: ${broken}`);
+    }
+  }
+  await mobile.close();
+  // Footer di landing menautkan halaman legal
+  await page.goto(BASE);
+  const hrefs = await page.getByTestId("footer").locator("a").evaluateAll((els) => els.map((e) => e.getAttribute("href")));
+  for (const h of ["/harga", "/mahasiswa", "/peneliti", "/privasi", "/syarat"]) assert(hrefs.includes(h), `footer ${h}`);
+  await page.getByTestId("hero").waitFor();
 });
 
 await test("Landing: mega-menu Fitur terbuka saat hover dan fokus keyboard", async () => {

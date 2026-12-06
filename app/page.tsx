@@ -6,7 +6,7 @@ import { CiteDemo, GhostDemo, RewriteDemo } from "@/components/landing/Demos";
 import { Navbar } from "@/components/landing/Navbar";
 import { Mockup } from "@/components/landing/Mockup";
 import { GraduationStamp } from "@/components/landing/GraduationStamp";
-import { Logo } from "@/components/landing/Logo";
+import { SiteFooter } from "@/components/landing/SiteFooter";
 
 export const metadata: Metadata = {
   title: "Cumlaude AI — Asisten Penulisan Akademik & Riset Cerdas",
@@ -118,6 +118,9 @@ const WHY_THEM = [
 ];
 
 const CHANGELOG = [
+  { date: "7 Desember 2026", title: "Unduh Word dan empat gaya sitasi", body: "Naskah bisa diunduh sebagai Word berformat skripsi atau PDF. Pilih APA, Harvard, Chicago, atau IEEE, dan semua sitasi berganti sendiri." },
+  { date: "6 Desember 2026", title: "Telusuri dan review klaim", body: "Klik sitasi untuk melihat kalimat aslinya disorot di PDF. Tab Review memeriksa semua kalimat naskah terhadap sumbernya." },
+  { date: "6 Desember 2026", title: "Pustaka PDF", body: "Seret jurnal PDF ke panel kanan. Diskusi AI menjawab dari isinya lengkap dengan halaman, dan ghost-text ikut membacanya." },
   { date: "6 Desember 2026", title: "Kerangka Bab dari AI", body: "Dokumen baru kini dimulai dengan pertanyaan: mau menulis tentang apa? Isi topik dan jenis naskah, lalu kerangka Bab I sampai Penutup langsung masuk ke editor." },
   { date: "6 Desember 2026", title: "Sitasi yang tidak bisa terpecah", body: "Sitasi in-text kini menjadi satu kesatuan. Mengetik tepat setelahnya tidak lagi menggandakan atau merusak tanda kurung." },
   { date: "6 Desember 2026", title: "Ruang kerja pindah ke /workspace", body: "Halaman depan kini menjelaskan cara kerja Cumlaude, dan ruang kerja punya alamat sendiri yang bisa langsung ditandai di browser." },
@@ -138,7 +141,7 @@ const AGENDA = [
 
 const INTEGRITY = [
   ["OpenAlex", "Rujukan hanya dari karya ilmiah nyata"],
-  ["APA edisi ke-7", "Sitasi in-text dan daftar pustaka"],
+  ["Empat gaya sitasi", "APA, Harvard, Chicago, dan IEEE"],
   ["Naskah di perangkat", "Tersimpan di browser Anda sendiri"],
   ["Tanpa rujukan karangan", "AI dilarang menambah data atau sumber"],
 ];
@@ -152,8 +155,9 @@ const PERSONAS = [
 const FAQS = [
   ["Apakah Cumlaude AI menuliskan skripsi untuk saya?", "Tidak. Cumlaude dirancang sebagai asisten, bukan penulis bayangan. Saran AI muncul sebagai teks samar yang harus Anda terima secara sadar, dan Anda tetap memegang kendali penuh atas isi serta argumen naskah."],
   ["Dari mana sumber jurnal untuk sitasi?", "Pencarian sitasi memakai OpenAlex, katalog terbuka yang memuat lebih dari 250 juta karya ilmiah dari berbagai penerbit dan repositori di seluruh dunia."],
-  ["Gaya sitasi apa yang didukung?", "Saat ini APA edisi ke-7 untuk sitasi in-text dan daftar pustaka. Gaya lain seperti IEEE dan Harvard ada dalam rencana pengembangan."],
-  ["Apakah naskah saya aman?", "Naskah tersimpan di browser perangkat Anda. Teks hanya dikirim ke layanan AI saat Anda memakai fitur AI, misalnya autocomplete, parafrase, atau diskusi, dan tidak dipakai untuk iklan."],
+  ["Gaya sitasi apa yang didukung?", "APA edisi ke-7, Harvard, Chicago author-date, dan IEEE bernomor. Ganti gaya kapan saja dari bagian Daftar Pustaka, dan semua sitasi di naskah ikut berganti."],
+  ["Bisakah naskah diunduh ke Word?", "Bisa. Unduh sebagai Word (.docx) dengan format umum skripsi: Times New Roman 12, spasi 1,5, margin 4-4-3-3 cm, lengkap dengan daftar pustaka. Tersedia juga unduhan PDF."],
+  ["Apakah naskah saya aman?", "Naskah dan PDF tersimpan di browser perangkat Anda. Teks hanya dikirim ke layanan AI saat Anda memakai fitur AI, misalnya autocomplete, parafrase, atau diskusi, dan tidak dipakai untuk iklan."],
   ["Apakah bisa dipakai dalam bahasa Inggris?", "Bisa. Cumlaude mengikuti bahasa yang Anda pakai saat menulis, baik bahasa Indonesia maupun bahasa Inggris."],
   ["Apakah AI bisa mengarang referensi?", "Fitur parafrase dan perluas argumen diinstruksikan untuk tidak menambahkan data atau rujukan baru. Sitasi hanya berasal dari karya nyata yang Anda pilih sendiri di panel OpenAlex."],
 ];
@@ -215,7 +219,7 @@ export default function LandingPage() {
             {[
               ["250 juta+", "karya ilmiah terbuka dari OpenAlex"],
               ["15–25 kata", "per saran ghost-text"],
-              ["APA 7", "sitasi dan daftar pustaka otomatis"],
+              ["4 gaya", "sitasi: APA, Harvard, Chicago, IEEE"],
               ["Rp0", "untuk mulai, tanpa kartu kredit"],
             ].map(([k, v]) => (
               <div key={k} className="px-5 py-5 sm:px-6 sm:py-6">
@@ -445,7 +449,7 @@ export default function LandingPage() {
                   Rp0
                 </div>
                 <ul className="mt-8 space-y-3 text-[16px] text-ink">
-                  {["Editor akademik tanpa batas dokumen", "Pencarian sitasi OpenAlex", "Daftar pustaka APA otomatis", "Kuota harian fitur AI"].map((x) => (
+                  {["Editor akademik tanpa batas dokumen", "Pustaka PDF dan review klaim", "Empat gaya sitasi, unduh Word dan PDF", "Kuota harian fitur AI"].map((x) => (
                     <li key={x} className="flex gap-2.5"><Check size={18} className="mt-0.5 shrink-0 text-primary" /> {x}</li>
                   ))}
                 </ul>
@@ -464,7 +468,7 @@ export default function LandingPage() {
                   Rp49rb<span className="ml-1 font-sans text-[16px] font-normal text-slate-600">per bulan</span>
                 </div>
                 <ul className="mt-8 space-y-3 text-[16px] text-ink">
-                  {["Semua fitur Gratis", "Fitur AI tanpa batas harian", "Model AI paling cerdas untuk diskusi riset", "Duluan mencoba ekspor Word/PDF dan gaya sitasi lain"].map((x) => (
+                  {["Semua fitur Gratis", "Fitur AI tanpa batas harian", "Model AI paling cerdas untuk diskusi riset", "Simpan di cloud, buka dari perangkat mana pun"].map((x) => (
                     <li key={x} className="flex gap-2.5"><Check size={18} className="mt-0.5 shrink-0 text-primary" /> {x}</li>
                   ))}
                 </ul>
@@ -537,41 +541,7 @@ export default function LandingPage() {
         </section>
       </main>
 
-      {/* ---------- Footer gaya institusi ---------- */}
-      <footer data-testid="footer" className="bg-ink text-white/75">
-        <div className="mx-auto grid max-w-6xl gap-10 px-5 py-14 sm:px-8 md:grid-cols-[1.4fr_1fr_1fr_1fr]">
-          <div>
-            <div className="[&_span]:text-white!">
-              <Logo motto />
-            </div>
-            <p className="mt-5 max-w-xs text-[15px] leading-relaxed">Ruang kerja menulis akademik dan riset untuk mahasiswa, dosen, dan peneliti Indonesia.</p>
-          </div>
-          {[
-            ["Produk", [["Fitur", "#fitur"], ["Harga", "#harga"], ["Ruang kerja", "/workspace"]]],
-            ["Pelajari", [["Cara kerja", "#cara-kerja"], ["Untuk siapa", "#untuk-siapa"], ["FAQ", "#faq"]]],
-            ["Integritas", [["Sumber rujukan OpenAlex", "https://openalex.org"], ["Privasi naskah", "#faq"]]],
-          ].map(([title, links]) => (
-            <div key={title as string}>
-              <h4 className="text-[15px] font-semibold text-white">{title as string}</h4>
-              <ul className="mt-4 space-y-2.5 text-[15px]">
-                {(links as string[][]).map(([l, h]) => (
-                  <li key={l}>
-                    <a href={h} className="transition-colors hover:text-white" {...(h.startsWith("http") ? { target: "_blank", rel: "noreferrer" } : {})}>
-                      {l}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </div>
-        <div className="border-t border-white/15">
-          <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-5 py-6 text-[14px] sm:px-8">
-            <span>© 2026 Cumlaude AI</span>
-            <span className="font-display italic">Scribere est cogitare. Menulis adalah berpikir.</span>
-          </div>
-        </div>
-      </footer>
+      <SiteFooter />
     </div>
   );
 }
