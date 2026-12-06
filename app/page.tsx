@@ -5,7 +5,7 @@ import { Check, Plus } from "lucide-react";
 import { CiteDemo, GhostDemo, RewriteDemo } from "@/components/landing/Demos";
 import { Navbar } from "@/components/landing/Navbar";
 import { Mockup } from "@/components/landing/Mockup";
-import { CoverSheet } from "@/components/landing/CoverSheet";
+import { GraduationStamp } from "@/components/landing/GraduationStamp";
 import { Logo } from "@/components/landing/Logo";
 
 export const metadata: Metadata = {
@@ -33,7 +33,7 @@ function SectionHead({
   const head = (
     <div className={center ? "mx-auto max-w-2xl text-center" : "max-w-2xl"}>
       <h2 className="font-display text-[34px] font-bold leading-[1.15] text-ink sm:text-[42px]">{title}</h2>
-      {sub && <p className="mt-4 text-[18px] leading-relaxed text-slate-600">{sub}</p>}
+      {sub && <p className="mt-4 font-display text-[18px] leading-relaxed text-slate-600">{sub}</p>}
     </div>
   );
   if (!link) return head;
@@ -141,7 +141,7 @@ const FAQS = [
 
 export default function LandingPage() {
   return (
-    <div className="bg-paper text-ink">
+    <div className="bg-canvas text-ink">
       <Navbar />
 
       <main>
@@ -157,13 +157,13 @@ export default function LandingPage() {
             className="hidden object-cover object-[right_center] lg:block"
           />
           <div className="pointer-events-none absolute inset-y-0 left-0 hidden w-[55%] bg-gradient-to-r from-paper via-paper/85 to-transparent lg:block" aria-hidden="true" />
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 hidden h-28 bg-gradient-to-b from-transparent to-paper lg:block" aria-hidden="true" />
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 hidden h-28 bg-gradient-to-b from-transparent to-canvas lg:block" aria-hidden="true" />
           <div className="relative mx-auto max-w-6xl px-5 pb-4 pt-14 sm:px-8 lg:flex lg:min-h-[680px] lg:items-center lg:pb-24 lg:pt-16">
             <div className="max-w-[540px] lg:max-w-[470px]">
               <h1 className="font-display text-[42px] font-bold leading-[1.08] text-ink sm:text-[54px]">
                 Dari halaman kosong sampai sidang, tulis dengan pikiran Anda sendiri.
               </h1>
-              <p className="mt-6 max-w-[34em] text-[18px] leading-relaxed text-slate-600 lg:max-w-[430px]">
+              <p className="mt-6 max-w-[34em] font-display text-[18px] leading-relaxed text-slate-600 lg:max-w-[430px]">
                 Cumlaude AI adalah ruang kerja menulis akademik: saran kalimat yang memahami konteks, sitasi jurnal sekali klik, dan asisten diskusi yang benar-benar membaca naskah Anda.
               </p>
               <div className="mt-9 flex flex-wrap gap-3">
@@ -186,6 +186,7 @@ export default function LandingPage() {
               sizes="100vw"
               className="object-cover object-[78%_center]"
             />
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-b from-transparent to-canvas" aria-hidden="true" />
           </div>
         </section>
 
@@ -238,7 +239,7 @@ export default function LandingPage() {
                 {CHAPTERS.map((c, i) => (
                   <li key={c.bab}>
                     <a href={`#bab-${i + 1}`} className="flex items-end py-2.5 transition-colors hover:text-primary">
-                      <span className="w-20 shrink-0 font-bold text-primary">{c.bab}</span>
+                      <span className="w-20 shrink-0 font-brand font-semibold italic text-primary">{c.bab}</span>
                       <span>{c.title}</span>
                       <span className="toc-leader" aria-hidden="true" />
                       <span className="text-slate-500">{i + 1}</span>
@@ -252,7 +253,7 @@ export default function LandingPage() {
               {CHAPTERS.map((c, i) => (
                 <article key={c.bab} id={`bab-${i + 1}`} data-testid="feature" className="scroll-mt-28 grid items-start gap-10 lg:grid-cols-2 lg:gap-16">
                   <div className={i % 2 === 1 ? "lg:order-2" : ""}>
-                    <div className="font-display text-[20px] font-bold italic text-highlight">{c.bab}</div>
+                    <div className="font-brand text-[20px] font-semibold italic text-highlight">{c.bab}</div>
                     <h3 className="mt-2 font-display text-[30px] font-bold leading-tight text-ink sm:text-[34px]">{c.title}</h3>
                     <p className="mt-4 max-w-[36em] text-[17px] leading-relaxed text-slate-600">{c.body}</p>
                     <ul className="mt-6 space-y-2.5">
@@ -285,7 +286,7 @@ export default function LandingPage() {
           <div className="relative mx-auto max-w-6xl px-5 sm:px-8">
             <div className="max-w-2xl">
               <h2 className="font-display text-[34px] font-bold leading-[1.15] text-paper sm:text-[42px]">Semua bab bertemu di satu layar</h2>
-              <p className="mt-4 text-[18px] leading-relaxed text-paper/75">Daftar naskah di kiri, kertas di tengah, panel riset di kanan.</p>
+              <p className="mt-4 font-display text-[18px] leading-relaxed text-paper/75">Daftar naskah di kiri, kertas di tengah, panel riset di kanan.</p>
             </div>
             <div className="mt-12 rounded-lg ring-1 ring-white/10 shadow-[0_40px_90px_-30px_rgba(0,0,0,0.8)]">
               <Mockup />
@@ -322,14 +323,14 @@ export default function LandingPage() {
         </section>
 
         {/* ---------- Cara kerja (urutan sungguhan) ---------- */}
-        <section id="cara-kerja" data-testid="how" className="scroll-mt-28 border-t border-secondary bg-mist py-24">
+        <section id="cara-kerja" data-testid="how" className="scroll-mt-28 py-24">
           <div className="mx-auto max-w-6xl px-5 sm:px-8">
             <SectionHead title="Tiga langkah menuju naskah rapi" />
             <ol className="relative mt-14 grid gap-10 md:grid-cols-3">
               <span className="absolute left-0 right-0 top-[22px] hidden h-px bg-secondary md:block" aria-hidden="true" />
               {STEPS.map((s, i) => (
                 <li key={s.title} className="relative">
-                  <span className="relative grid h-11 w-11 place-items-center rounded-full border-2 border-primary bg-mist font-display text-[20px] font-bold text-primary">
+                  <span className="relative grid h-11 w-11 place-items-center rounded-full border-2 border-primary bg-paper font-display text-[20px] font-bold text-primary">
                     {i + 1}
                   </span>
                   <h3 className="mt-5 text-[20px] font-semibold text-ink">{s.title}</h3>
@@ -341,7 +342,7 @@ export default function LandingPage() {
         </section>
 
         {/* ---------- Untuk siapa ---------- */}
-        <section id="untuk-siapa" data-testid="testimonials" className="scroll-mt-28 border-t border-secondary bg-mist py-24">
+        <section id="untuk-siapa" data-testid="testimonials" className="scroll-mt-28 py-24">
           <div className="mx-auto max-w-6xl px-5 sm:px-8">
             <SectionHead title="Dibuat untuk ritme kerja akademik" sub="Tiga peran, satu kebutuhan: naskah yang jujur dan rapi." link={{ href: "/workspace", label: "Coba sesuai peran Anda" }} />
             <div className="mt-12 grid gap-12 lg:grid-cols-[1.25fr_1fr]">
@@ -367,7 +368,7 @@ export default function LandingPage() {
         </section>
 
         {/* ---------- Harga ---------- */}
-        <section id="harga" data-testid="pricing" className="scroll-mt-28 bg-mist py-24">
+        <section id="harga" data-testid="pricing" className="scroll-mt-28 py-24">
           <div className="mx-auto max-w-6xl px-5 sm:px-8">
             <SectionHead title="Mulai gratis, naik kelas saat siap" center />
             <div className="mx-auto mt-14 grid max-w-4xl items-stretch gap-6 md:grid-cols-2">
@@ -450,10 +451,10 @@ export default function LandingPage() {
         {/* ---------- Penutup ---------- */}
         <section data-testid="closing-band" className="relative overflow-hidden bg-primary">
           <div className="paper-texture pointer-events-none absolute inset-0 opacity-60 invert" aria-hidden="true" />
-          <div className="relative mx-auto grid max-w-6xl items-center gap-12 px-5 pt-16 sm:px-8 md:grid-cols-[1fr_320px] md:pt-0">
+          <div className="relative mx-auto grid max-w-6xl items-center gap-12 px-5 pt-16 sm:px-8 md:grid-cols-[1fr_300px] md:pt-0">
             <div className="md:py-20">
               <h2 className="font-display text-[34px] font-bold leading-tight text-white sm:text-[40px]">Naskah berikutnya dimulai hari ini.</h2>
-              <p className="mt-3 max-w-[34em] text-[18px] leading-relaxed text-white/85">Buka ruang kerja, tulis kalimat pertama, dan biarkan Cumlaude menemani sampai titik terakhir.</p>
+              <p className="mt-3 max-w-[34em] font-display text-[18px] leading-relaxed text-white/85">Buka ruang kerja, tulis kalimat pertama, dan biarkan Cumlaude menemani sampai titik terakhir.</p>
               <Link
                 href="/workspace"
                 data-testid="cta"
@@ -462,9 +463,9 @@ export default function LandingPage() {
                 Mulai Menulis Gratis
               </Link>
             </div>
-            {/* sampul skripsi mengintip dari bawah: hasil akhir yang dituju */}
-            <div className="mx-auto -mb-28 w-[280px] md:mt-12 md:w-full">
-              <CoverSheet />
+            {/* stempel kelulusan: hasil akhir yang dituju */}
+            <div className="mx-auto w-[240px] pb-14 md:w-full md:py-12">
+              <GraduationStamp />
             </div>
           </div>
         </section>

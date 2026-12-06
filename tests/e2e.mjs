@@ -95,7 +95,7 @@ await page.goto(BASE);
 
 await test("Landing: semua bagian tampil tanpa layar loading", async () => {
   assert(!(await page.getByText("Menyiapkan ruang kerja").count()), "layar loading tidak boleh ada");
-  for (const id of ["navbar", "hero", "cover-sheet", "hero-mockup", "trust", "metrics", "features", "demo-ghost", "demo-cite", "demo-rewrite", "showcase", "agenda", "how", "testimonials", "pricing", "integrity", "faq", "footer"]) {
+  for (const id of ["navbar", "hero", "grad-stamp", "hero-mockup", "trust", "metrics", "features", "demo-ghost", "demo-cite", "demo-rewrite", "showcase", "agenda", "how", "testimonials", "pricing", "integrity", "faq", "footer"]) {
     assert(await page.getByTestId(id).isVisible(), `${id} tidak terlihat`);
   }
   assert((await page.getByTestId("feature").count()) === 4, "empat fitur");
@@ -219,7 +219,7 @@ await test("Landing: kontras warna memenuhi WCAG AA", async () => {
     assert(c >= 4.5, `${name} kontras ${c.toFixed(2)} (${fg} di ${bg})`);
   }
   const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-  assert(bg === "rgb(252, 252, 253)", `latar ${bg}`);
+  assert(bg === "rgb(242, 244, 247)", `latar ${bg}`);
   const primary = await page.getByTestId("cta-hero").evaluate((e) => getComputedStyle(e).backgroundColor);
   assert(primary === "rgb(17, 98, 172)", `primary ${primary}`);
 });

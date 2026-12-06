@@ -17,8 +17,8 @@ export function Logo({ motto = false }: { motto?: boolean }) {
     <span className="flex items-center gap-3">
       <Crest />
       <span className="leading-none">
-        <span className="block font-display text-[21px] font-bold tracking-tight text-primary">Cumlaude AI</span>
-        {motto && <span className="mt-1 block font-display text-[12.5px] italic text-slate-500">Scribere est cogitare</span>}
+        <span className="block font-brand text-[21px] font-bold tracking-tight text-primary">Cumlaude AI</span>
+        {motto && <span className="mt-1 block font-brand text-[12.5px] italic text-slate-500">Scribere est cogitare</span>}
       </span>
     </span>
   );
