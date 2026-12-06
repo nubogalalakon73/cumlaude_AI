@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Placeholder from "@tiptap/extension-placeholder";
-import { BookMarked, Library, Loader2, MessagesSquare, PanelLeftOpen, PanelRightClose, PanelRightOpen } from "lucide-react";
+import { BookMarked, Library, Loader2, MessagesSquare, ScanSearch, PanelLeftOpen, PanelRightClose, PanelRightOpen } from "lucide-react";
 
 import { Sidebar } from "./Sidebar";
 import { SelectionToolbar } from "./SelectionToolbar";
@@ -14,7 +14,9 @@ import { ChatPanel } from "./ChatPanel";
 import { LibraryPanel } from "./LibraryPanel";
 import { SourceViewer, type TraceTarget } from "./SourceViewer";
 import { claimBefore } from "@/lib/trace";
-import { listLibrary, type LibraryItem } from "@/lib/library";
+import { ReviewPanel } from "./ReviewPanel";
+import { reviewDoc, type ClaimReview } from "@/lib/review";
+import { itemToWork, listLibrary, type LibraryItem } from "@/lib/library";
 import { formatSources, searchChunks } from "@/lib/retrieve";
 import { GhostText, getGhost } from "@/lib/ghost-text";
 import { CitationNode, collectCitedIds, docText } from "@/lib/citation-node";
@@ -28,7 +30,7 @@ import type { ChatMessage, CumlaudeDoc, Work } from "@/lib/types";
 const AUTOCOMPLETE_DELAY = 1200;
 const AUTOCOMPLETE_KEY = "cumlaude.autocomplete";
 
-type Tab = "citations" | "library" | "chat";
+type Tab = "citations" | "library" | "chat" | "review";
 
 function countWords(text: string) {
   const m = text.trim().match(/\S+/g);
@@ -88,6 +90,7 @@ export function Workspace() {
   const [library, setLibrary] = useState<LibraryItem[]>([]);
   const libraryRef = useRef<LibraryItem[]>([]);
   const [trace, setTrace] = useState<TraceTarget | null>(null);
+  const [reviews, setReviews] = useState<ClaimReview[]>([]);
   libraryRef.current = library;
 
   const docsRef = useRef(docs);
@@ -380,6 +383,34 @@ export function Workspace() {
     showToast(`Sitasi diperbarui menjadi ${label}.`);
   };
 
+  /* ---------- Review klaim ---------- */
+
+  const runReview = useCallback(() => {
+    if (!editor || !activeDoc) return;
+    setReviews(reviewDoc(editor.state.doc, activeDoc.sources, libraryRef.current));
+  }, [editor, activeDoc]);
+
+  useEffect(() => {
+    if (tab !== "review") return;
+    const t = setTimeout(runReview, 350);
+    return () => clearTimeout(t);
+  }, [tab, runReview, words, citedIds, library]);
+
+  const locateClaim = (r: ClaimReview) => {
+    if (!editor) return;
+    editor.chain().focus().setTextSelection({ from: r.from, to: r.to }).scrollIntoView().run();
+  };
+
+  const citeSuggestion = (r: ClaimReview) => {
+    if (!editor || !r.suggestion) return;
+    const item = library.find((it) => it.id === r.suggestion!.itemId);
+    if (!item) return;
+    const tail = docText(editor.state.doc, r.from, r.to, " ");
+    const pos = /[.!?]$/.test(tail) ? r.to - 1 : r.to;
+    lastSelection.current = { from: pos, to: pos };
+    insertCitation(itemToWork(item));
+  };
+
   const citeFromSelection = () => {
     if (!editor) return;
     const { from, to } = editor.state.selection;
@@ -592,6 +623,7 @@ export function Workspace() {
                   ["citations", "Sitasi", BookMarked],
                   ["library", "Pustaka", Library],
                   ["chat", "Diskusi AI", MessagesSquare],
+                  ["review", "Review", ScanSearch],
                 ] as const
               ).map(([key, label, Icon]) => (
                 <button
@@ -600,11 +632,11 @@ export function Workspace() {
                   data-testid={`tab-${key}`}
                   aria-selected={tab === key}
                   onClick={() => setTab(key)}
-                  className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg py-2 text-[13px] font-medium transition ${
+                  className={`flex flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-lg px-1 py-2 text-[12.5px] font-medium transition ${
                     tab === key ? "bg-white text-ink shadow-[0_1px_2px_rgba(0,0,0,0.06)] ring-1 ring-secondary/70" : "text-slate-500 hover:text-slate-800"
                   }`}
                 >
-                  <Icon size={15} /> {label}
+                  <Icon size={14} className="shrink-0" /> {label}
                 </button>
               ))}
             </div>
@@ -619,6 +651,23 @@ export function Workspace() {
                   onInsert={insertCitation}
                   onOpen={(itemId) => setTrace({ itemId })}
                   citedIds={citedIds}
+                />
+              </div>
+              <div className={tab === "review" ? "h-full" : "hidden"}>
+                <ReviewPanel
+                  reviews={reviews}
+                  library={library}
+                  onRefresh={runReview}
+                  onLocate={locateClaim}
+                  onTrace={(r) =>
+                    setTrace({
+                      itemId: r.workId!.slice(4),
+                      claim: r.claim,
+                      citePos: r.citePos,
+                      page: Number(r.sourceLabel?.match(/hlm\. (\d+)/)?.[1]) || undefined,
+                    })
+                  }
+                  onCiteSuggestion={citeSuggestion}
                 />
               </div>
               <div className={tab === "chat" ? "h-full" : "hidden"}>

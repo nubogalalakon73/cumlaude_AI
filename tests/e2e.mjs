@@ -639,6 +639,52 @@ await test("Telusuri klaim: klaim yang tidak ada di PDF diberi peringatan", asyn
   await page.getByTestId("viewer-close").click();
 });
 
+await test("Review klaim: memilah klaim didukung, bermasalah, dan yang perlu sitasi", async () => {
+  await page.getByTestId("tab-review").click();
+  await page.getByTestId("review-panel").waitFor();
+  const weak = page.locator('[data-testid=review-item][data-status=weak]', { hasText: "cabai" });
+  await weak.waitFor();
+  await page.getByTestId("review-filter-all").click();
+  await page.locator('[data-testid=review-item][data-status=supported]', { hasText: "kredibilitas sumber" }).first().waitFor();
+  const summary = await page.getByTestId("review-summary").innerText();
+  assert(/perlu dicek/.test(summary), summary);
+  await page.getByTestId("review-filter-todo").click();
+  assert((await page.locator('[data-testid=review-item][data-status=supported]').count()) === 0, "filter Perlu dicek menyembunyikan yang didukung");
+});
+
+await test("Review klaim: kalimat bermasalah bisa dibuka langsung di PDF", async () => {
+  await page.locator('[data-testid=review-item][data-status=weak]', { hasText: "cabai" }).getByTestId("review-trace").click();
+  await page.getByTestId("viewer-weak").waitFor();
+  await page.getByTestId("viewer-close").click();
+  await page.getByTestId("review-panel").waitFor();
+});
+
+await test("Review klaim: kalimat tanpa sitasi diberi saran PDF dan bisa langsung disitasi", async () => {
+  await editor.click();
+  await page.keyboard.press("Control+End");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Penelitian menunjukkan Zettelkasten adalah metode mencatat dengan kartu bernomor yang saling terhubung.", { delay: 2 });
+  await page.keyboard.press("Escape");
+  const item = page.locator('[data-testid=review-item][data-status=uncited]', { hasText: "Zettelkasten" });
+  await item.waitFor({ timeout: 5000 });
+  await item.getByTestId("review-cite").click();
+  await page.waitForFunction(() =>
+    /saling terhubung \(Wijaya, 2024\)\./.test(document.querySelector("[data-testid=editor]")?.textContent ?? ""),
+  );
+  await page.getByTestId("review-filter-all").click();
+  await page.locator('[data-testid=review-item][data-status=supported]', { hasText: "Zettelkasten" }).waitFor({ timeout: 5000 });
+  assert((await page.locator('[data-testid=review-item][data-status=uncited]', { hasText: "Zettelkasten" }).count()) === 0, "tidak lagi ditandai perlu sitasi");
+});
+
+await test("Review klaim: klik kalimat memilihnya di naskah", async () => {
+  await page.locator('[data-testid=review-item]', { hasText: "cabai" }).getByTestId("review-locate").click();
+  const ok = await page
+    .waitForFunction(() => (window.getSelection()?.toString() ?? "").includes("cabai rawit"), null, { timeout: 3000 })
+    .then(() => true, () => false);
+  assert(ok, `terpilih: ${await page.evaluate(() => window.getSelection()?.toString() ?? "")}`);
+});
+
 await test("Galat API tampil jelas ke pengguna", async () => {
   await page.unroute("**/api/ai");
   await page.route("**/api/ai", (route) =>
