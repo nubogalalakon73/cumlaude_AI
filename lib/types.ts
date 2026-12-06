@@ -21,7 +21,22 @@ export interface CumlaudeDoc {
   updatedAt: number;
 }
 
-export type AiMode = "complete" | "paraphrase" | "expand" | "chat" | "outline";
+export type AiMode = "complete" | "paraphrase" | "expand" | "chat" | "outline" | "edit";
+
+/** Aksi sunting AI untuk teks yang diblok. */
+export type EditAction =
+  | "academic"
+  | "casual"
+  | "persuasive"
+  | "to-en"
+  | "to-id"
+  | "grammar"
+  | "longer"
+  | "shorter"
+  | "simplify"
+  | "improve"
+  | "summary"
+  | "custom";
 
 export interface ChatMessage {
   role: "user" | "assistant";

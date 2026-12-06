@@ -66,6 +66,7 @@ await page.route("**/api/ai", async (route) => {
     paraphrase: "Kemampuan literasi digital menjadi bekal penting bagi mahasiswa (Wijaya, 2024).",
     expand: "Literasi digital tidak sekadar kemampuan teknis, melainkan juga kecakapan berpikir kritis terhadap informasi.",
     chat: "Berikut kerangka yang saya sarankan:\n1. Pendahuluan\n2. Tinjauan pustaka\n3. Metode",
+    edit: body.action === "summary" ? "Ringkasnya, literasi digital menentukan mutu tulisan." : "Teks hasil sunting AI yang lebih rapi.",
     outline: "# BAB I PENDAHULUAN\n## 1.1 Latar Belakang\n## 1.2 Rumusan Masalah\n# BAB II TINJAUAN PUSTAKA\n## 2.1 Literasi Digital",
   };
   await new Promise((r) => setTimeout(r, 150));
@@ -719,6 +720,93 @@ await test("Review klaim: klik kalimat memilihnya di naskah", async () => {
     .waitForFunction(() => (window.getSelection()?.toString() ?? "").includes("cabai rawit"), null, { timeout: 3000 })
     .then(() => true, () => false);
   assert(ok, `terpilih: ${await page.evaluate(() => window.getSelection()?.toString() ?? "")}`);
+});
+
+await test("Menu AI: sunting teks terpilih dengan aksi dan perintah bebas", async () => {
+  await editor.click();
+  await page.keyboard.press("Control+End");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("kalimat uji yg salah ejaan", { delay: 2 });
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Shift+Home");
+  await page.getByTestId("tb-ai").click();
+  await page.getByTestId("ai-menu").waitFor();
+  await page.getByTestId("ai-grammar").click();
+  await editor.getByText("Teks hasil sunting AI yang lebih rapi.").waitFor();
+  const call = aiCalls.findLast((c) => c.mode === "edit");
+  assert(call.action === "grammar" && call.text.includes("salah ejaan"), JSON.stringify(call));
+  // Perintah bebas
+  await page.keyboard.press("End");
+  await page.keyboard.press("Shift+Home");
+  await page.getByTestId("tb-ai").click();
+  await page.getByTestId("ai-ask").fill("jadikan kalimat pasif");
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => document.querySelector("[data-testid=toast]")?.textContent?.includes("Perintah AI diterapkan"));
+  const c2 = aiCalls.findLast((c) => c.mode === "edit");
+  assert(c2.action === "custom" && c2.instruction === "jadikan kalimat pasif", JSON.stringify(c2));
+  // Ringkasan ditambahkan sebagai paragraf baru, teks asli tetap
+  await page.keyboard.press("End");
+  await page.keyboard.press("Shift+Home");
+  await page.getByTestId("tb-ai").click();
+  await page.getByTestId("ai-summary").click();
+  await editor.getByText("Ringkasnya, literasi digital menentukan mutu tulisan.").waitFor();
+  assert((await editor.innerText()).includes("Teks hasil sunting AI yang lebih rapi."), "teks asli tetap ada");
+});
+
+await test("Toolbar: daftar, perataan, tabel, undo, dan tabel ikut ke Word", async () => {
+  await page.getByTestId("editor-toolbar").waitFor();
+  await editor.click();
+  await page.keyboard.press("Control+End");
+  await page.keyboard.press("Enter");
+  await page.getByTestId("tool-bullet").click();
+  await page.keyboard.type("butir pertama", { delay: 2 });
+  await page.keyboard.press("Escape");
+  await editor.locator("ul li", { hasText: "butir pertama" }).waitFor();
+  await page.getByTestId("tool-bullet").click();
+  await page.getByTestId("tool-align-center").click();
+  const align = await editor.locator("p", { hasText: "butir pertama" }).evaluate((el) => getComputedStyle(el).textAlign);
+  assert(align === "center", `perataan ${align}`);
+  await page.getByTestId("tool-table").click();
+  await editor.locator("table th").first().waitFor();
+  await page.getByTestId("tool-row").click();
+  assert((await editor.locator("table tr").count()) === 4, "baris bertambah");
+  await page.keyboard.type("Sel A", { delay: 2 });
+  await page.getByTestId("tool-undo").click();
+  await page.getByTestId("tool-block").selectOption("h3");
+  await page.getByTestId("export-menu").click();
+  const [dl] = await Promise.all([page.waitForEvent("download"), page.getByTestId("export-docx").click()]);
+  const { execFileSync } = await import("node:child_process");
+  const xml = execFileSync("python3", ["-c", "import sys,zipfile;print(zipfile.ZipFile(sys.argv[1]).read('word/document.xml').decode())", await dl.path()]).toString();
+  assert(xml.includes("<w:tbl>"), "tabel ada di Word");
+  await page.getByTestId("tool-table-delete").click().catch(() => {});
+});
+
+await test("Outline: daftar bab dan subbab, klik untuk loncat", async () => {
+  await editor.click();
+  await page.keyboard.press("Control+End");
+  await page.keyboard.press("Enter");
+  await page.getByTestId("tool-block").selectOption("h2");
+  await page.keyboard.type("BAB II TINJAUAN PUSTAKA", { delay: 2 });
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Isi bab dua cukup beberapa kata saja.", { delay: 2 });
+  await page.keyboard.press("Escape");
+  await page.getByTestId("side-outline").click();
+  const item = page.getByTestId("outline-item").filter({ hasText: "BAB II TINJAUAN PUSTAKA" });
+  await item.waitFor();
+  assert((await item.getAttribute("data-level")) === "2", "level bab");
+  assert(/\b7\b/.test(await item.innerText()), `jumlah kata: ${await item.innerText()}`);
+  await editor.click();
+  await page.keyboard.press("Control+Home");
+  await item.click();
+  const inH2 = () => {
+    const n = window.getSelection()?.anchorNode;
+    const el = n && (n.nodeType === 1 ? n : n.parentElement);
+    return el?.closest("h2")?.textContent ?? "";
+  };
+  const ok = await page.waitForFunction((f) => new Function(`return (${f})()`)().includes("BAB II"), inH2.toString(), { timeout: 3000 }).then(() => true, () => false);
+  assert(ok, `kursor di: ${await page.evaluate((f) => new Function(`return (${f})()`)(), inH2.toString())}`);
+  await page.getByTestId("side-docs").click();
 });
 
 await test("Gaya sitasi: IEEE, Harvard, Chicago, lalu kembali ke APA tanpa kehilangan halaman", async () => {

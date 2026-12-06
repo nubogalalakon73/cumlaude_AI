@@ -6,6 +6,8 @@ interface AiRequest {
   context?: string;
   messages?: ChatMessage[];
   sources?: string;
+  action?: import("./types").EditAction;
+  instruction?: string;
 }
 
 /** Panggil /api/ai dan teruskan potongan teks satu per satu lewat onChunk. Mengembalikan teks penuh. */

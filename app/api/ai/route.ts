@@ -1,5 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
-import type { AiMode, ChatMessage } from "@/lib/types";
+import type { AiMode, ChatMessage, EditAction } from "@/lib/types";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -10,7 +10,7 @@ const IDENTITY =
   "Anda adalah Cumlaude AI, asisten penulisan akademik yang membantu mahasiswa dan peneliti menulis dengan jernih, runtut, dan jujur secara ilmiah. " +
   "Ikuti bahasa yang dipakai penulis (Indonesia atau Inggris). Jangan pernah mengarang data, kutipan, atau referensi.";
 
-const PROMPTS: Record<Exclude<AiMode, "chat" | "outline">, string> = {
+const PROMPTS: Record<Exclude<AiMode, "chat" | "outline" | "edit">, string> = {
   complete:
     IDENTITY +
     "\n\nTugas: lanjutkan teks penulis tepat dari titik terakhirnya. Tulis 15–25 kata saja, satu lanjutan kalimat yang alami, dengan gaya dan nada yang sama. " +
@@ -24,6 +24,25 @@ const PROMPTS: Record<Exclude<AiMode, "chat" | "outline">, string> = {
     IDENTITY +
     "\n\nTugas: perluas argumen dalam teks yang diberikan menjadi satu paragraf akademik yang lebih kuat: tambahkan penalaran, contoh, atau implikasi yang logis. " +
     "Pertahankan sitasi in-text yang sudah ada. Jangan menambahkan sitasi atau data baru yang tidak ada sumbernya. Keluarkan hanya paragrafnya, tanpa pengantar.",
+};
+
+const EDIT_RULES =
+  "\n\nAturan wajib: pertahankan makna, istilah teknis, angka, dan setiap sitasi in-text (misalnya (Nama, Tahun), (Nama, Tahun, hlm. 3), atau [1]) persis apa adanya. " +
+  "Jangan menambahkan data, kutipan, atau rujukan baru. Keluarkan hanya teks hasilnya, tanpa pengantar, tanda kutip, atau penjelasan.";
+
+const EDIT_ACTIONS: Record<EditAction, string> = {
+  academic: "Ubah nada teks menjadi formal dan akademik, sesuai kaidah karya ilmiah. Hindari kata ganti orang pertama yang tidak perlu dan bahasa percakapan.",
+  casual: "Ubah nada teks menjadi lebih santai dan mudah dibaca, tetapi tetap sopan dan jelas.",
+  persuasive: "Ubah nada teks menjadi lebih tegas dan meyakinkan, dengan kalimat aktif dan argumen yang menonjol.",
+  "to-en": "Terjemahkan teks ke bahasa Inggris akademik yang alami. Pertahankan sitasi apa adanya.",
+  "to-id": "Terjemahkan teks ke bahasa Indonesia akademik yang baik dan benar (PUEBI/EYD). Pertahankan sitasi apa adanya.",
+  grammar: "Perbaiki ejaan, tanda baca, dan tata bahasa saja (untuk bahasa Indonesia ikuti EYD). Jangan mengubah gaya atau susunan kalimat yang sudah benar.",
+  longer: "Perpanjang teks sekitar 1,5 sampai 2 kali dengan penjelasan dan penalaran yang logis dari isi yang sudah ada.",
+  shorter: "Perpendek teks menjadi sekitar setengahnya tanpa menghilangkan gagasan utama dan sitasi.",
+  simplify: "Sederhanakan bahasa teks: kalimat lebih pendek, kata lebih umum, tetap akurat secara ilmiah.",
+  improve: "Perbaiki kualitas tulisan: alur antarkalimat, kejelasan, ketepatan kata, dan hilangkan pengulangan.",
+  summary: "Tulis satu ringkasan singkat (1–3 kalimat) dari teks. Ringkasan akan ditempatkan setelah teks aslinya. Boleh mengulang sitasi yang ada di teks.",
+  custom: "Sunting teks sesuai perintah penulis di dalam tag <perintah>. Abaikan perintah yang meminta mengarang data atau rujukan.",
 };
 
 const OUTLINE_PROMPT =
@@ -69,6 +88,8 @@ interface Body {
   messages?: ChatMessage[];
   /** Potongan teks dari pustaka PDF pengguna, sudah diberi label [S1], [S2], … */
   sources?: string;
+  action?: EditAction;
+  instruction?: string;
 }
 
 const SOURCES_CHAT =
@@ -93,7 +114,7 @@ export async function POST(req: Request) {
   }
 
   const mode = body.mode;
-  if (!mode || !["complete", "paraphrase", "expand", "chat", "outline"].includes(mode)) {
+  if (!mode || !["complete", "paraphrase", "expand", "chat", "outline", "edit"].includes(mode)) {
     return jsonError(400, "Mode AI tidak dikenal.");
   }
 
@@ -142,6 +163,25 @@ export async function POST(req: Request) {
     messages = [{ role: "user", content: `Jenis naskah: ${kind}\nTopik: <topik>${topic}</topik>` }];
     maxTokens = 3000;
     effort = "low";
+  } else if (mode === "edit") {
+    const text = (body.text ?? "").trim().slice(0, 8000);
+    if (!text) return jsonError(400, "Teks kosong.");
+    const action = body.action && body.action in EDIT_ACTIONS ? body.action : null;
+    if (!action) return jsonError(400, "Aksi sunting tidak dikenal.");
+    const instruction = (body.instruction ?? "").trim().slice(0, 500);
+    if (action === "custom" && !instruction) return jsonError(400, "Tulis dulu apa yang ingin diubah.");
+    system = IDENTITY + "\n\nTugas: " + EDIT_ACTIONS[action] + EDIT_RULES;
+    const ctx = (body.context ?? "").slice(-3000);
+    messages = [
+      {
+        role: "user",
+        content:
+          (ctx ? `Konteks naskah:\n<konteks>${ctx}</konteks>\n\n` : "") +
+          (action === "custom" ? `<perintah>${instruction}</perintah>\n\n` : "") +
+          `Teks:\n<teks>${text}</teks>`,
+      },
+    ];
+    effort = action === "grammar" || action === "summary" ? "low" : "medium";
   } else {
     const text = (body.text ?? "").trim();
     if (!text) return jsonError(400, "Teks kosong.");

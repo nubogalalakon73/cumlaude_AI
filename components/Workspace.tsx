@@ -4,6 +4,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Placeholder from "@tiptap/extension-placeholder";
+import { TableKit } from "@tiptap/extension-table";
+import TextAlign from "@tiptap/extension-text-align";
+import { EditorToolbar } from "./EditorToolbar";
+import { OutlinePanel } from "./OutlinePanel";
 import { BookMarked, Download, Library, Loader2, MessagesSquare, ScanSearch, PanelLeftOpen, PanelRightClose, PanelRightOpen } from "lucide-react";
 
 import { Sidebar } from "./Sidebar";
@@ -26,7 +30,7 @@ import { callAi } from "@/lib/ai-client";
 import { createDoc, loadDocs, saveDocs } from "@/lib/storage";
 import { outlineToDoc, type OutlineItem } from "@/lib/outline";
 import { StartPanel } from "./StartPanel";
-import type { ChatMessage, CumlaudeDoc, Work } from "@/lib/types";
+import type { ChatMessage, CumlaudeDoc, EditAction, Work } from "@/lib/types";
 
 const AUTOCOMPLETE_DELAY = 1200;
 const AUTOCOMPLETE_KEY = "cumlaude.autocomplete";
@@ -49,6 +53,21 @@ function tidySuggestion(raw: string, before: string) {
   const needsSpace = last && !/\s/.test(last) && !/^[.,;:!?)\]]/.test(s);
   return (needsSpace ? " " : "") + s;
 }
+
+const EDIT_DONE: Record<EditAction, string> = {
+  academic: "Nada diubah menjadi akademik.",
+  casual: "Nada diubah menjadi lebih santai.",
+  persuasive: "Nada diubah menjadi lebih tegas.",
+  "to-en": "Teks diterjemahkan ke bahasa Inggris.",
+  "to-id": "Teks diterjemahkan ke bahasa Indonesia.",
+  grammar: "Ejaan dan tata bahasa diperbaiki.",
+  longer: "Teks diperpanjang.",
+  shorter: "Teks diperpendek.",
+  simplify: "Bahasa disederhanakan.",
+  improve: "Tulisan diperbaiki.",
+  summary: "Ringkasan ditambahkan di bawahnya.",
+  custom: "Perintah AI diterapkan.",
+};
 
 type CiteAttrs = { workId: string; label: string; page: number | null };
 
@@ -114,7 +133,7 @@ export function Workspace() {
   const [suggesting, setSuggesting] = useState(false);
   const [words, setWords] = useState(0);
   const [citedIds, setCitedIds] = useState<string[]>([]);
-  const [busy, setBusy] = useState<"paraphrase" | "expand" | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [seedQuery, setSeedQuery] = useState<{ text: string; nonce: number } | null>(null);
   const [chats, setChats] = useState<Record<string, ChatMessage[]>>({});
@@ -204,7 +223,9 @@ export function Workspace() {
   const editor = useEditor({
     immediatelyRender: false,
     extensions: [
-      StarterKit.configure({ heading: { levels: [2, 3] } }),
+      StarterKit.configure({ heading: { levels: [2, 3] }, link: false }),
+      TableKit.configure({ table: { resizable: false } }),
+      TextAlign.configure({ types: ["heading", "paragraph"] }),
       Placeholder.configure({
         placeholder: ({ node }) =>
           node.type.name === "heading" ? "Judul bagian" : "Mulai menulis… berhenti sejenak dan Cumlaude akan menawarkan lanjutannya.",
@@ -474,7 +495,7 @@ export function Workspace() {
 
   /* ---------- Parafrase / Perluas ---------- */
 
-  const runRewrite = async (mode: "paraphrase" | "expand") => {
+  const runRewrite = async (mode: "paraphrase" | "expand" | "edit", action?: EditAction, instruction?: string) => {
     if (!editor || busy || !activeDoc) return;
     const { from, to } = editor.state.selection;
     if (from === to) return;
@@ -488,15 +509,24 @@ export function Workspace() {
     }
     const context = docText(editor.state.doc, 0, from, "\n\n");
     const docAtStart = editor.state.doc;
-    setBusy(mode);
+    setBusy(action ?? mode);
     try {
-      const result = (await callAi({ mode, text, context })).trim();
+      const result = (await callAi({ mode, text, context, action, instruction })).trim();
       if (!result) throw new Error("AI tidak memberi jawaban. Coba lagi.");
       if (editor.state.doc !== docAtStart) {
         showToast("Naskah berubah saat AI bekerja. Hasil tidak diterapkan.");
         return;
       }
       const paragraphs = result.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean);
+      if (action === "summary") {
+        // Ringkasan ditempatkan sebagai paragraf baru setelah blok terpilih, teks asli tetap.
+        const $to = editor.state.doc.resolve(to);
+        const after = $to.after($to.depth);
+        editor.chain().focus().insertContentAt(after, { type: "paragraph", content: [{ type: "text", text: paragraphs.join(" ") }] }).run();
+        restoreCitations(editor, after, editor.state.selection.to, cites);
+        showToast(EDIT_DONE.summary);
+        return;
+      }
       const sameBlock = editor.state.doc.resolve(from).sameParent(editor.state.doc.resolve(to));
       if (paragraphs.length > 1 && !sameBlock) {
         editor.chain().focus().insertContentAt({ from, to }, paragraphs.map((p) => ({ type: "paragraph", content: [{ type: "text", text: p }] }))).run();
@@ -505,7 +535,7 @@ export function Workspace() {
       }
       const end = editor.state.selection.to;
       restoreCitations(editor, from, end, cites);
-      showToast(mode === "paraphrase" ? "Teks berhasil diparafrasekan." : "Argumen berhasil diperluas.");
+      showToast(action ? EDIT_DONE[action] : mode === "paraphrase" ? "Teks berhasil diparafrasekan." : "Argumen berhasil diperluas.");
     } catch (e) {
       showToast((e as Error).message);
     } finally {
@@ -551,6 +581,7 @@ export function Workspace() {
               onCreate={handleCreate}
               onDelete={handleDelete}
               onClose={() => setSidebarOpen(false)}
+              outline={editor ? <OutlinePanel editor={editor} /> : null}
             />
           </div>
         </>
@@ -655,8 +686,13 @@ export function Workspace() {
                 className="w-full resize-none overflow-hidden border-0 bg-transparent font-display text-[34px] font-semibold leading-tight tracking-tight text-ink outline-none placeholder:text-slate-300 sm:text-[40px]"
               />
             )}
-            <div className="mt-4">
-              {editor && <SelectionToolbar editor={editor} busy={busy} onParaphrase={() => void runRewrite("paraphrase")} onExpand={() => void runRewrite("expand")} onCite={citeFromSelection} />}
+            {editor && (
+              <div className="sticky top-0 z-20 -mx-2 mt-3 bg-gradient-to-b from-paper via-paper to-paper/0 px-2 pb-2 pt-1">
+                <EditorToolbar editor={editor} />
+              </div>
+            )}
+            <div className="mt-2">
+              {editor && <SelectionToolbar editor={editor} busy={busy} onParaphrase={() => void runRewrite("paraphrase")} onExpand={() => void runRewrite("expand")} onEdit={(a, ins) => void runRewrite("edit", a, ins)} onCite={citeFromSelection} />}
               <EditorContent editor={editor} />
             </div>
             <Bibliography works={citedWorks} style={citeStyle} citedIds={citedIds} onStyle={changeStyle} />

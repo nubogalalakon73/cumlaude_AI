@@ -1,5 +1,6 @@
 "use client";
 
+import { useState, type ReactNode } from "react";
 import { FileText, GraduationCap, PanelLeftClose, Plus, Trash2 } from "lucide-react";
 import type { CumlaudeDoc } from "@/lib/types";
 import { formatRelative } from "@/lib/storage";
@@ -11,9 +12,11 @@ interface Props {
   onCreate: () => void;
   onDelete: (id: string) => void;
   onClose: () => void;
+  outline?: ReactNode;
 }
 
-export function Sidebar({ docs, activeId, onSelect, onCreate, onDelete, onClose }: Props) {
+export function Sidebar({ docs, activeId, onSelect, onCreate, onDelete, onClose, outline }: Props) {
+  const [view, setView] = useState<"docs" | "outline">("docs");
   const sorted = [...docs].sort((a, b) => b.updatedAt - a.updatedAt);
   return (
     <aside
@@ -49,10 +52,29 @@ export function Sidebar({ docs, activeId, onSelect, onCreate, onDelete, onClose 
         </button>
       </div>
 
-      <div className="mt-5 px-4 text-[11px] font-semibold uppercase tracking-[0.08em] text-slate-400">
-        Naskah Anda
+      <div className="mx-3 mt-4 flex gap-1 rounded-lg bg-slate-200/50 p-0.5" role="tablist">
+        {(
+          [
+            ["docs", "Naskah"],
+            ["outline", "Outline"],
+          ] as const
+        ).map(([k, l]) => (
+          <button
+            key={k}
+            role="tab"
+            data-testid={`side-${k}`}
+            aria-selected={view === k}
+            onClick={() => setView(k)}
+            className={`flex-1 rounded-md py-1.5 text-[12.5px] font-medium transition ${view === k ? "bg-white text-ink shadow-[0_1px_2px_rgba(0,0,0,0.06)]" : "text-slate-500 hover:text-slate-800"}`}
+          >
+            {l}
+          </button>
+        ))}
       </div>
-      <nav className="mt-2 flex-1 overflow-y-auto px-2 pb-4" aria-label="Daftar dokumen">
+      {view === "outline" ? (
+        <div className="mt-3 flex-1 overflow-y-auto">{outline}</div>
+      ) : (
+      <nav className="mt-3 flex-1 overflow-y-auto px-2 pb-4" aria-label="Daftar dokumen">
         {sorted.length === 0 && (
           <p className="px-2 py-6 text-center text-sm text-slate-400">Belum ada dokumen.</p>
         )}
@@ -90,6 +112,7 @@ export function Sidebar({ docs, activeId, onSelect, onCreate, onDelete, onClose 
           })}
         </ul>
       </nav>
+      )}
       <div className="border-t border-secondary/70 px-4 py-3 text-[11px] leading-relaxed text-slate-400">
         Tersimpan otomatis di browser ini.
       </div>

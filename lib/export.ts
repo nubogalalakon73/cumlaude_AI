@@ -22,7 +22,9 @@ const plain = (n: JSONContent): string =>
 
 export async function exportDocx(title: string, content: JSONContent | null, works: Work[], style: CiteStyle = "apa", citedIds: string[] = []) {
   const d = await import("docx");
-  const { Document, Packer, Paragraph, TextRun, AlignmentType, PageBreak, ExternalHyperlink } = d;
+  const { Document, Packer, Paragraph, TextRun, AlignmentType, PageBreak, ExternalHyperlink, Table, TableRow, TableCell, WidthType, BorderStyle } = d;
+  const ALIGN = { left: AlignmentType.LEFT, center: AlignmentType.CENTER, right: AlignmentType.RIGHT, justify: AlignmentType.JUSTIFIED } as const;
+  const alignOf = (n: JSONContent, fallback: (typeof ALIGN)[keyof typeof ALIGN]) => ALIGN[(n.attrs?.textAlign as keyof typeof ALIGN) ?? ""] ?? fallback;
 
   const runs = (nodes: JSONContent[] = [], extra: { bold?: boolean } = {}) =>
     nodes.map((n) => {
@@ -31,12 +33,13 @@ export async function exportDocx(title: string, content: JSONContent | null, wor
         text: n.type === "citation" ? String(n.attrs?.label ?? "") : (n.text ?? ""),
         bold: extra.bold || marks.has("bold"),
         italics: marks.has("italic"),
+        underline: marks.has("underline") ? {} : undefined,
         strike: marks.has("strike"),
         font: FONT,
       });
     });
 
-  const body: InstanceType<typeof Paragraph>[] = [];
+  const body: (InstanceType<typeof Paragraph> | InstanceType<typeof Table>)[] = [];
   if (title.trim()) {
     body.push(
       new Paragraph({
@@ -47,14 +50,14 @@ export async function exportDocx(title: string, content: JSONContent | null, wor
     );
   }
 
-  const block = (n: JSONContent, list?: { ordered: boolean; index: number }) => {
+  const block = (n: JSONContent, list?: { ordered: boolean; index: number }, quote = false) => {
     if (n.type === "heading") {
       const text = plain(n).trim();
       const isChapter = n.attrs?.level === 2 && /^bab\b/i.test(text);
       if (isChapter && body.length > 1) body.push(new Paragraph({ children: [new PageBreak()] }));
       body.push(
         new Paragraph({
-          alignment: isChapter ? AlignmentType.CENTER : AlignmentType.LEFT,
+          alignment: alignOf(n, isChapter ? AlignmentType.CENTER : AlignmentType.LEFT),
           spacing: { before: 240, after: 240, line: 360 },
           keepNext: true,
           children: runs(n.content, { bold: true }),
@@ -64,9 +67,13 @@ export async function exportDocx(title: string, content: JSONContent | null, wor
       if (!n.content?.length) return;
       body.push(
         new Paragraph({
-          alignment: AlignmentType.JUSTIFIED,
-          spacing: { line: 360, after: 120 },
-          indent: list ? { left: Math.round(1.25 * CM), hanging: Math.round(0.63 * CM) } : { firstLine: Math.round(1.25 * CM) },
+          alignment: alignOf(n, AlignmentType.JUSTIFIED),
+          spacing: { line: quote ? 240 : 360, after: 120 },
+          indent: list
+            ? { left: Math.round(1.25 * CM), hanging: Math.round(0.63 * CM) }
+            : quote
+              ? { left: Math.round(1.25 * CM), right: Math.round(1.25 * CM) }
+              : { firstLine: Math.round(1.25 * CM) },
           children: [
             ...(list ? [new TextRun({ text: list.ordered ? `${list.index}.\t` : "•\t", font: FONT })] : []),
             ...runs(n.content),
@@ -80,7 +87,25 @@ export async function exportDocx(title: string, content: JSONContent | null, wor
         ),
       );
     } else if (n.type === "blockquote") {
-      (n.content ?? []).forEach((c) => block(c));
+      (n.content ?? []).forEach((c) => block(c, undefined, true));
+    } else if (n.type === "table") {
+      const border = { style: BorderStyle.SINGLE, size: 4, color: "000000" };
+      const rows = (n.content ?? []).map(
+        (r) =>
+          new TableRow({
+            children: (r.content ?? []).map(
+              (cell) =>
+                new TableCell({
+                  borders: { top: border, bottom: border, left: border, right: border },
+                  children: (cell.content ?? [{ type: "paragraph" }]).map(
+                    (p) => new Paragraph({ spacing: { line: 240 }, children: runs(p.content, { bold: cell.type === "tableHeader" }) }),
+                  ),
+                }),
+            ),
+          }),
+      );
+      if (rows.length) body.push(new Table({ rows, width: { size: 100, type: WidthType.PERCENTAGE } }));
+      body.push(new Paragraph({ children: [] }));
     } else if (n.content) {
       n.content.forEach((c) => block(c));
     }
@@ -166,6 +191,10 @@ export function exportPdf(title: string, html: string, works: Work[], style: Cit
     h2, h3 { font-size: 12pt; margin: 12pt 0; break-after: avoid; }
     h2.bab { text-align: center; break-before: page; }
     p { text-align: justify; text-indent: 1.25cm; margin: 0 0 6pt; }
+    table { width: 100%; border-collapse: collapse; margin: 6pt 0 12pt; line-height: 1.15; }
+    th, td { border: 1px solid #000; padding: 3pt 5pt; vertical-align: top; }
+    td p, th p, blockquote p { text-indent: 0; }
+    blockquote { margin: 6pt 1.25cm; line-height: 1.15; }
     li p { text-indent: 0; }
     .cite { white-space: nowrap; }
     .refs { break-before: page; }
