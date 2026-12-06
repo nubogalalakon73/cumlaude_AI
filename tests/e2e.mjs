@@ -95,7 +95,7 @@ await page.goto(BASE);
 
 await test("Landing: semua bagian tampil tanpa layar loading", async () => {
   assert(!(await page.getByText("Menyiapkan ruang kerja").count()), "layar loading tidak boleh ada");
-  for (const id of ["navbar", "hero", "cover-sheet", "hero-mockup", "trust", "features", "agenda", "how", "testimonials", "pricing", "integrity", "faq", "footer"]) {
+  for (const id of ["navbar", "hero", "cover-sheet", "hero-mockup", "trust", "features", "demo-ghost", "demo-cite", "demo-rewrite", "showcase", "agenda", "how", "testimonials", "pricing", "integrity", "faq", "footer"]) {
     assert(await page.getByTestId(id).isVisible(), `${id} tidak terlihat`);
   }
   assert((await page.getByTestId("feature").count()) === 4, "empat fitur");
@@ -133,6 +133,60 @@ await test("Landing: mega-menu Fitur terbuka saat hover dan fokus keyboard", asy
   await page.keyboard.press("Tab");
   assert(await page.evaluate(() => document.activeElement.closest("[data-testid=mega-menu]") !== null), "Tab harus masuk ke panel");
   await page.evaluate(() => document.activeElement.blur());
+});
+
+await test("Landing: demo Bab I, Tab menyatukan saran lalu Ulangi", async () => {
+  const d = page.getByTestId("demo-ghost");
+  const color = () => d.getByTestId("ghost-suggestion").evaluate((e) => getComputedStyle(e).color);
+  assert((await color()) === "rgb(124, 135, 152)", "awalnya samar");
+  await d.getByRole("button", { name: /Terima saran/ }).click();
+  await page.waitForTimeout(600);
+  assert((await color()) === "rgb(7, 9, 10)", `harus menyatu, dapat ${await color()}`);
+  await d.getByRole("button", { name: "Ulangi" }).click();
+  assert((await color()) === "rgb(124, 135, 152)", "kembali samar");
+});
+
+await test("Landing: demo Bab II, Sisipkan memunculkan sitasi dan pustaka", async () => {
+  const d = page.getByTestId("demo-cite");
+  assert(!(await d.getByTestId("cite-preview").innerText()).includes("Pratama"), "awalnya kosong");
+  await d.getByRole("button", { name: "Sisipkan" }).first().click();
+  assert((await d.getByTestId("cite-preview").innerText()).includes("(Pratama dkk., 2022)"), "sitasi di pratinjau");
+  assert((await d.getByTestId("cite-bib").locator("li").count()) === 1, "satu entri pustaka");
+  await d.getByRole("button", { name: "Sisipkan" }).first().click();
+  assert((await d.getByTestId("cite-bib").locator("li").count()) === 2, "dua entri pustaka");
+  const first = await d.getByTestId("cite-bib").locator("li").first().innerText();
+  assert(first.startsWith("Pratama"), "urut abjad");
+});
+
+await test("Landing: demo Bab III, Parafrase dan Perluas mengubah teks", async () => {
+  const d = page.getByTestId("demo-rewrite");
+  await d.getByRole("button", { name: "Parafrase" }).click();
+  const a = await d.getByTestId("rewrite-output").innerText();
+  assert(a.includes("turut dipengaruhi"), a);
+  await d.getByRole("button", { name: "Perluas Argumen" }).click();
+  const b = await d.getByTestId("rewrite-output").innerText();
+  assert(b.includes("kredibilitas sumber"), b);
+  assert((await d.getByRole("button", { name: "Perluas Argumen" }).getAttribute("aria-pressed")) === "true", "aria-pressed");
+});
+
+await test("Landing: kartu terangkat 2px dan garis jadi biru saat hover", async () => {
+  const faq = page.locator(".faq-item").nth(3);
+  await faq.scrollIntoViewIfNeeded();
+  await faq.hover();
+  await page.waitForTimeout(300);
+  const st = await faq.evaluate((e) => ({ t: getComputedStyle(e).transform, b: getComputedStyle(e).borderTopColor }));
+  assert(st.t.includes("-2"), `transform ${st.t}`);
+  assert(st.b === "rgb(17, 98, 172)", `border ${st.b}`);
+  await page.mouse.move(2, 2);
+});
+
+await test("Landing: showcase gelap dan kartu Pro menonjol", async () => {
+  const bg = await page.getByTestId("showcase").evaluate((e) => getComputedStyle(e).backgroundColor);
+  assert(bg === "rgb(7, 9, 10)", `showcase ${bg}`);
+  const pro = await page.getByTestId("pro-card").evaluate((e) => ({ b: getComputedStyle(e).borderTopColor, s: getComputedStyle(e).boxShadow }));
+  assert(pro.b === "rgb(17, 98, 172)" && pro.s !== "none", JSON.stringify(pro));
+  const band = await page.getByTestId("closing-band").evaluate((e) => getComputedStyle(e).backgroundColor);
+  assert(band === "rgb(17, 98, 172)", `cta ${band}`);
 });
 
 await test("Landing: FAQ accordion buka-tutup", async () => {

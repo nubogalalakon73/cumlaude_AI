@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Check, Plus, Search, Sparkles, Wand2 } from "lucide-react";
+import { Check, Plus } from "lucide-react";
+import { CiteDemo, GhostDemo, RewriteDemo } from "@/components/landing/Demos";
 import { Navbar } from "@/components/landing/Navbar";
 import { Mockup } from "@/components/landing/Mockup";
 import { CoverSheet } from "@/components/landing/CoverSheet";
@@ -46,68 +47,9 @@ function SectionHead({
   );
 }
 
-function GhostVisual() {
-  return (
-    <div className="rounded-md border border-secondary bg-paper p-6 font-serif text-[15px] leading-[1.85] text-ink">
-      Metode campuran dipilih karena memungkinkan peneliti menangkap pola umum sekaligus
-      <span className="text-ghost"> pengalaman subjektif responden yang tidak terukur lewat angka semata.</span>
-      <span className="ml-1.5 rounded border border-secondary bg-mist px-1.5 py-0.5 font-sans text-[11px] text-ghost">Tab</span>
-      <div className="mt-4 flex items-center gap-2 font-sans text-xs text-slate-500">
-        <span className="h-1.5 w-1.5 rounded-full bg-primary" /> Saran muncul setelah jeda 1,2 detik
-      </div>
-    </div>
-  );
-}
-
-function CiteVisual() {
-  return (
-    <div className="rounded-md border border-secondary bg-mist p-5">
-      <div className="flex items-center gap-2 rounded-lg border border-secondary bg-paper px-3 py-2.5 text-sm text-slate-500">
-        <Search size={15} /> pembelajaran daring motivasi mahasiswa
-      </div>
-      {[
-        ["Motivasi belajar mahasiswa dalam pembelajaran daring", "Pratama dkk., 2022. Jurnal Psikologi Pendidikan"],
-        ["Online learning engagement in higher education", "Santoso & Hall, 2023. Computers & Education"],
-      ].map(([t, a], i) => (
-        <div key={t} className="mt-3 rounded-md border border-secondary bg-paper p-4">
-          <div className="text-[14px] font-semibold leading-snug text-ink">{t}</div>
-          <div className="mt-1 text-xs text-slate-500">{a}</div>
-          <div className="mt-3 flex items-center justify-between">
-            <code className="rounded bg-mist px-1.5 py-0.5 text-[11px] text-slate-600">{i === 0 ? "(Pratama dkk., 2022)" : "(Santoso & Hall, 2023)"}</code>
-            <span className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium text-white ${i === 0 ? "bg-primary" : "bg-highlight"}`}>
-              <Plus size={12} /> Sisipkan
-            </span>
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-function RewriteVisual() {
-  return (
-    <div className="space-y-3">
-      <div className="rounded-md border border-secondary bg-paper p-5">
-        <div className="text-[13px] font-semibold text-slate-500">Sebelum</div>
-        <p className="mt-2 font-serif text-[15px] leading-relaxed text-slate-600">Media sosial berpengaruh pada cara mahasiswa belajar.</p>
-        <div className="mt-3 inline-flex items-center gap-0.5 rounded-lg bg-ink p-1 text-[11px] text-slate-200">
-          <span className="flex items-center gap-1 rounded px-2 py-1"><Wand2 size={11} /> Parafrase</span>
-          <span className="flex items-center gap-1 rounded bg-white/15 px-2 py-1 text-white"><Sparkles size={11} /> Perluas Argumen</span>
-        </div>
-      </div>
-      <div className="rounded-md border border-primary/30 bg-accent-soft p-5">
-        <div className="text-[13px] font-semibold text-primary">Sesudah</div>
-        <p className="mt-2 font-serif text-[15px] leading-relaxed text-ink">
-          Media sosial tidak hanya menjadi sarana hiburan, tetapi juga membentuk ulang kebiasaan belajar mahasiswa: cara mereka mencari informasi, berdiskusi, hingga menilai kredibilitas sumber.
-        </p>
-      </div>
-    </div>
-  );
-}
-
 function ChatVisual() {
   return (
-    <div className="rounded-md border border-secondary bg-mist p-5">
+    <div className="lift rounded-md border border-secondary bg-mist p-5">
       <div className="flex justify-end">
         <div className="max-w-[80%] rounded-md rounded-br-md bg-ink px-4 py-2.5 text-sm text-white">Apakah alur argumen di Bab 2 sudah runtut?</div>
       </div>
@@ -128,21 +70,21 @@ const CHAPTERS = [
     title: "Ghost-text yang melanjutkan kalimat Anda",
     body: "Berhenti sejenak, Cumlaude menawarkan lanjutan 15–25 kata yang mengikuti gaya dan alur tulisan Anda. Tekan Tab untuk menerima, atau terus mengetik untuk mengabaikannya. Anda tetap penulisnya.",
     points: ["Membaca 500 karakter terakhir sebagai konteks", "Muncul samar, tidak pernah memotong fokus", "Bisa dimatikan kapan saja"],
-    visual: <GhostVisual />,
+    visual: <GhostDemo />,
   },
   {
     bab: "Bab II",
     title: "Sitasi jurnal, satu klik dari kursor",
     body: "Cari di lebih dari 250 juta karya ilmiah terbuka dari OpenAlex langsung di samping naskah. Sitasi in-text masuk tepat di posisi kursor, dan daftar pustaka APA tersusun rapi dengan sendirinya.",
     points: ["Judul, penulis, tahun, dan abstrak dalam satu kartu", "Daftar pustaka urut abjad dengan hanging indent", "Hapus sitasi, entri pustakanya ikut hilang"],
-    visual: <CiteVisual />,
+    visual: <CiteDemo />,
   },
   {
     bab: "Bab III",
     title: "Parafrase dan perluas argumen",
     body: "Blok teks, lalu pilih Parafrase untuk susunan kalimat baru dengan makna yang sama, atau Perluas Argumen untuk menambah penalaran dan implikasi. Sitasi yang sudah ada tetap utuh.",
     points: ["Istilah teknis dan sitasi dipertahankan", "Tidak mengarang data atau rujukan baru", "Hasil langsung bisa diedit"],
-    visual: <RewriteVisual />,
+    visual: <RewriteDemo />,
   },
   {
     bab: "Bab IV",
@@ -195,8 +137,9 @@ export default function LandingPage() {
 
       <main>
         {/* ---------- Hero: sampul skripsi ---------- */}
-        <section data-testid="hero" className="border-b border-secondary">
-          <div className="mx-auto grid max-w-6xl items-center gap-14 px-5 py-16 sm:px-8 lg:grid-cols-[1.1fr_0.9fr] lg:py-24">
+        <section data-testid="hero" className="relative overflow-hidden border-b border-secondary">
+          <div className="paper-texture pointer-events-none absolute inset-0" aria-hidden="true" />
+          <div className="relative mx-auto grid max-w-6xl items-center gap-14 px-5 py-16 sm:px-8 lg:grid-cols-[1.1fr_0.9fr] lg:py-24">
             <div>
               <h1 className="font-display text-[42px] font-bold leading-[1.08] text-ink sm:text-[58px]">
                 Dari halaman kosong sampai sidang, tulis dengan pikiran Anda sendiri.
@@ -231,7 +174,7 @@ export default function LandingPage() {
                 ["Privasi naskah", "Naskah tersimpan di perangkat Anda sendiri.", "#faq"],
               ].map(([title, body, href]) => (
                 <li key={title} className="bg-paper">
-                  <a href={href} className="block h-full p-5 transition-colors hover:bg-accent-soft">
+                  <a href={href} className="block h-full p-5 transition-colors hover:bg-accent-soft focus-visible:bg-accent-soft">
                     <div className="text-[16px] font-semibold text-primary">{title}</div>
                     <div className="mt-1.5 text-[15px] leading-snug text-slate-600">{body}</div>
                   </a>
@@ -283,10 +226,15 @@ export default function LandingPage() {
         </section>
 
         {/* ---------- Ruang kerja utuh ---------- */}
-        <section className="border-y border-secondary bg-mist py-20">
-          <div className="mx-auto max-w-6xl px-5 sm:px-8">
-            <SectionHead title="Semua bab bertemu di satu layar" sub="Daftar naskah di kiri, kertas di tengah, panel riset di kanan." />
-            <div className="mt-10">
+        <section data-testid="showcase" className="relative overflow-hidden bg-ink py-24 text-paper">
+          <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-highlight/60 to-transparent" aria-hidden="true" />
+          <div className="pointer-events-none absolute left-1/2 top-1/2 h-[520px] w-[900px] -translate-x-1/2 -translate-y-1/3 rounded-full bg-primary/25 blur-[120px]" aria-hidden="true" />
+          <div className="relative mx-auto max-w-6xl px-5 sm:px-8">
+            <div className="max-w-2xl">
+              <h2 className="font-display text-[34px] font-bold leading-[1.15] text-paper sm:text-[42px]">Semua bab bertemu di satu layar</h2>
+              <p className="mt-4 text-[18px] leading-relaxed text-paper/75">Daftar naskah di kiri, kertas di tengah, panel riset di kanan.</p>
+            </div>
+            <div className="mt-12 rounded-lg ring-1 ring-white/10 shadow-[0_40px_90px_-30px_rgba(0,0,0,0.8)]">
               <Mockup />
             </div>
           </div>
@@ -344,7 +292,7 @@ export default function LandingPage() {
           <div className="mx-auto max-w-6xl px-5 sm:px-8">
             <SectionHead title="Dibuat untuk ritme kerja akademik" sub="Tiga peran, satu kebutuhan: naskah yang jujur dan rapi." link={{ href: "/workspace", label: "Coba sesuai peran Anda" }} />
             <div className="mt-12 grid gap-12 lg:grid-cols-[1.25fr_1fr]">
-              <article className="border-l-2 border-primary pl-7">
+              <article className="elevated rounded-md border bg-paper p-7 sm:p-9">
                 <div className="text-[13px] font-semibold text-highlight">Paling sering memakai</div>
                 <h3 className="mt-2 font-display text-[32px] font-bold leading-tight text-ink">{PERSONAS[0].role}</h3>
                 <p className="mt-4 max-w-[36em] text-[18px] leading-relaxed text-slate-600">{PERSONAS[0].body}</p>
@@ -369,8 +317,8 @@ export default function LandingPage() {
         <section id="harga" data-testid="pricing" className="scroll-mt-28 bg-mist py-24">
           <div className="mx-auto max-w-6xl px-5 sm:px-8">
             <SectionHead title="Mulai gratis, naik kelas saat siap" center />
-            <div className="mx-auto mt-14 grid max-w-4xl overflow-hidden rounded-md border border-secondary bg-paper md:grid-cols-2">
-              <div className="p-8 md:border-r md:border-secondary">
+            <div className="mx-auto mt-14 grid max-w-4xl items-stretch gap-6 md:grid-cols-2">
+              <div className="lift rounded-md border border-secondary bg-paper p-8">
                 <h3 className="font-display text-[24px] font-bold text-ink">Gratis</h3>
                 <p className="mt-1 text-[15px] text-slate-600">Untuk mencoba dan tugas harian</p>
                 <div className="mt-6 font-display text-[48px] font-bold leading-none text-ink">
@@ -385,7 +333,8 @@ export default function LandingPage() {
                   Mulai Menulis Gratis
                 </Link>
               </div>
-              <div className="border-t border-secondary bg-accent-soft/50 p-8 md:border-t-0">
+              <div data-testid="pro-card" className="elevated relative rounded-md border-2 bg-paper p-8 md:-my-3 md:py-11">
+                <div className="absolute inset-x-0 top-0 h-1 rounded-t bg-primary" aria-hidden="true" />
                 <div className="flex items-baseline justify-between">
                   <h3 className="font-display text-[24px] font-bold text-ink">Pro</h3>
                   <span className="text-[14px] font-semibold text-primary">Segera hadir</span>
@@ -411,14 +360,14 @@ export default function LandingPage() {
         <section id="faq" data-testid="faq" className="scroll-mt-28 py-24">
           <div className="mx-auto grid max-w-6xl gap-12 px-5 sm:px-8 lg:grid-cols-[0.8fr_1.2fr]">
             <SectionHead title="Pertanyaan yang sering diajukan" sub="Tidak menemukan jawaban? Coba langsung ruang kerjanya, gratis." />
-            <div className="border-t border-secondary">
+            <div className="space-y-3">
               {FAQS.map(([q, a], i) => (
-                <details key={q} className="faq-item border-b border-secondary" open={i === 0}>
-                  <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-5 text-left text-[17px] font-semibold text-ink transition-colors hover:text-primary">
+                <details key={q} className="faq-item lift rounded-md border border-secondary bg-paper px-5" open={i === 0}>
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-4 text-left text-[17px] font-semibold text-ink transition-colors hover:text-primary">
                     {q}
                     <Plus size={20} className="faq-icon shrink-0 text-primary transition-transform" />
                   </summary>
-                  <p className="max-w-[40em] pb-6 text-[16px] leading-relaxed text-slate-600">{a}</p>
+                  <p className="max-w-[40em] pb-5 text-[16px] leading-relaxed text-slate-600">{a}</p>
                 </details>
               ))}
             </div>
@@ -431,7 +380,7 @@ export default function LandingPage() {
             <h2 className="font-display text-[22px] font-bold text-ink">Komitmen integritas akademik</h2>
             <ul className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               {INTEGRITY.map(([k, v]) => (
-                <li key={k} className="flex items-start gap-3 rounded-md border border-secondary bg-paper p-4">
+                <li key={k} className="lift flex items-start gap-3 rounded-md border border-secondary bg-paper p-4">
                   <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full bg-accent-soft text-primary">
                     <Check size={15} />
                   </span>
@@ -446,8 +395,9 @@ export default function LandingPage() {
         </section>
 
         {/* ---------- Penutup ---------- */}
-        <section className="bg-primary">
-          <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-8 px-5 py-16 sm:px-8 md:flex-row md:items-center">
+        <section data-testid="closing-band" className="relative overflow-hidden bg-primary">
+          <div className="paper-texture pointer-events-none absolute inset-0 opacity-60 invert" aria-hidden="true" />
+          <div className="relative mx-auto flex max-w-6xl flex-col items-start justify-between gap-8 px-5 py-16 sm:px-8 md:flex-row md:items-center">
             <div>
               <h2 className="font-display text-[34px] font-bold leading-tight text-white sm:text-[40px]">Naskah berikutnya dimulai hari ini.</h2>
               <p className="mt-3 max-w-[34em] text-[18px] leading-relaxed text-white/85">Buka ruang kerja, tulis kalimat pertama, dan biarkan Cumlaude menemani sampai titik terakhir.</p>

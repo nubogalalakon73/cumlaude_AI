@@ -13,10 +13,15 @@
   --color-accent-soft: #e7eff7;
   --color-mist: #f3f6f9;
   --color-ghost: #7c8798;
-  --font-sans: var(--font-source), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  /* Cambria (Windows/Office). Di perangkat tanpa Cambria dipakai Caladea, kembaran metriknya. */
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  /* Kertas naskah: Cambria (fallback Caladea, kembaran metriknya) */
   --font-serif: Cambria, var(--font-caladea), Georgia, "Times New Roman", serif;
-  --font-display: Cambria, var(--font-caladea), Georgia, "Times New Roman", serif;
+  /* Headline dan judul Bab: Newsreader */
+  --font-display: var(--font-newsreader), Georgia, "Times New Roman", serif;
+  /* Emas akademik, khusus lencana predikat */
+  --color-gold: #b58b2e;
+  --color-gold-ink: #6b4f12;
+  --color-gold-soft: #f6eedb;
 }
 
 html {
@@ -163,4 +168,61 @@ body {
 }
 @media (prefers-reduced-motion: reduce) {
   .mega-panel { transition: none; transform: none; }
+}
+
+/* ---------- Kedalaman visual landing ---------- */
+/* Tekstur kertas bergaris di hero: garis horizontal + margin grid, sangat halus */
+.paper-texture {
+  background-image:
+    linear-gradient(to right, rgba(17, 98, 172, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(17, 98, 172, 0.06) 1px, transparent 1px);
+  background-size: 32px 32px;
+  -webkit-mask-image: radial-gradient(ellipse 85% 75% at 50% 40%, #000 45%, transparent 100%);
+  mask-image: radial-gradient(ellipse 85% 75% at 50% 40%, #000 45%, transparent 100%);
+}
+
+/* Kartu terangkat 2px, garis berubah ke biru institusi */
+.lift {
+  transition: transform 180ms ease, border-color 180ms ease, box-shadow 180ms ease;
+}
+.lift:hover,
+.lift:focus-within {
+  transform: translateY(-2px);
+  border-color: var(--color-primary);
+  box-shadow: 0 14px 30px -20px rgba(17, 98, 172, 0.45);
+}
+
+/* Elevasi kartu unggulan */
+.elevated {
+  border-color: var(--color-primary);
+  box-shadow:
+    0 1px 2px rgba(7, 9, 10, 0.04),
+    0 20px 44px -26px rgba(17, 98, 172, 0.5);
+}
+
+/* Teks saran menyatu ke teks utama */
+.ghost-merge {
+  transition: color 420ms ease;
+}
+
+/* Sitasi baru menyala sebentar */
+@keyframes cite-flash {
+  from { background-color: rgba(17, 98, 172, 0.28); }
+  to { background-color: rgba(17, 98, 172, 0.1); }
+}
+.cite-new {
+  animation: cite-flash 900ms ease-out both;
+}
+
+@keyframes fade-swap {
+  from { opacity: 0; transform: translateY(3px); }
+  to { opacity: 1; transform: none; }
+}
+.fade-swap {
+  animation: fade-swap 260ms ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lift, .lift:hover, .lift:focus-within { transform: none; transition: border-color 0s; }
+  .ghost-merge, .cite-new, .fade-swap { transition: none; animation: none; }
 }
