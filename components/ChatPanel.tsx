@@ -4,6 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import { ArrowUp, Loader2, MessageSquareText, Square } from "lucide-react";
 import type { ChatMessage } from "@/lib/types";
 import { callAi } from "@/lib/ai-client";
+import type { LibraryItem } from "@/lib/library";
+import { surname } from "@/lib/citation";
+import type { TraceTarget } from "./SourceViewer";
 
 interface Props {
   messages: ChatMessage[];
@@ -12,11 +15,65 @@ interface Props {
   /** Potongan pustaka PDF yang relevan dengan pertanyaan, atau "" bila pustaka kosong. */
   getSources?: (query: string) => string;
   libraryCount?: number;
+  library?: LibraryItem[];
+  /** Buka PDF sumber di halaman yang dirujuk jawaban AI */
+  onTrace?: (t: TraceTarget) => void;
+}
+
+// "(Wijaya, 2024, hlm. 2)" atau "Wijaya (2024, hlm. 2)" / "Wijaya dkk. (2024, hlm. 2)"
+const REF =
+  /\(([^()]{2,80}?),\s*((?:19|20)\d\d|t\.t\.),\s*hlm\.\s*(\d+)\)|([\p{Lu}][\p{L}'’-]+)(?:\s+(?:dkk\.|et al\.|&\s*[\p{Lu}][\p{L}'’-]+))?\s*\(((?:19|20)\d\d|t\.t\.),\s*hlm\.\s*(\d+)\)/gu;
+
+function findItem(library: LibraryItem[], who: string, year: string) {
+  const name = who.split(/[\s,&]/)[0].toLowerCase();
+  const matches = library.filter((it) =>
+    it.authors.split(";").some((a) => surname(a).toLowerCase() === name) || it.title.toLowerCase().startsWith(who.toLowerCase().replace(/"/g, "")),
+  );
+  return matches.find((it) => String(it.year ?? "t.t.") === year) ?? matches[0];
+}
+
+/** Kalimat jawaban yang memuat rujukan, tanpa rujukannya: itu klaim yang ditelusuri. */
+function sentenceAround(text: string, at: number, len: number) {
+  const startCut = Math.max(text.lastIndexOf(". ", at), text.lastIndexOf("\n", at));
+  const endDot = text.indexOf(". ", at + len);
+  const end = endDot < 0 ? text.length : endDot + 1;
+  return (text.slice(startCut + 1, at) + text.slice(at + len, end)).replace(/\s+/g, " ").trim();
+}
+
+function withRefs(text: string, library: LibraryItem[], onTrace?: (t: TraceTarget) => void) {
+  if (!onTrace || library.length === 0) return text;
+  const out: React.ReactNode[] = [];
+  let last = 0;
+  for (const m of text.matchAll(REF)) {
+    const who = m[1] ?? m[4];
+    const year = m[2] ?? m[5];
+    const page = Number(m[3] ?? m[6]);
+    const item = findItem(library, who, year);
+    if (!item) continue;
+    const at = m.index ?? 0;
+    out.push(text.slice(last, at));
+    out.push(
+      <button
+        key={at}
+        type="button"
+        data-testid="chat-trace"
+        title="Buka halaman ini di PDF"
+        onClick={() => onTrace({ itemId: item.id, page, claim: sentenceAround(text, at, m[0].length) })}
+        className="rounded bg-accent-soft/70 px-0.5 font-medium text-primary underline decoration-primary/30 underline-offset-2 hover:bg-accent-soft"
+      >
+        {m[0]}
+      </button>,
+    );
+    last = at + m[0].length;
+  }
+  if (!out.length) return text;
+  out.push(text.slice(last));
+  return out;
 }
 
 const SUGGESTIONS = ["Buatkan kerangka tulisan ini", "Periksa alur argumen saya", "Ringkas naskah ini dalam 3 poin"];
 
-export function ChatPanel({ messages, setMessages, getContext, getSources, libraryCount = 0 }: Props) {
+export function ChatPanel({ messages, setMessages, getContext, getSources, libraryCount = 0, library = [], onTrace }: Props) {
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -98,7 +155,7 @@ export function ChatPanel({ messages, setMessages, getContext, getSources, libra
                       : "whitespace-pre-wrap text-[13.5px] leading-relaxed text-slate-700"
                   }
                 >
-                  {m.content || (
+                  {(m.role === "assistant" && m.content ? withRefs(m.content, library, onTrace) : m.content) || (
                     <span className="inline-flex items-center gap-2 text-slate-400">
                       <Loader2 size={13} className="animate-spin" /> Cumlaude sedang berpikir…
                     </span>

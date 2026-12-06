@@ -290,3 +290,13 @@ body {
   .grad-stamp, .grad-stamp.is-on { animation: none; opacity: 1; transform: none; }
   .grad-splash, .grad-splash.is-on { transition: none; opacity: 1; transform: none; }
 }
+
+/* Sitasi dari PDF bisa diklik untuk menelusuri sumbernya */
+.cumlaude-prose .cite[data-work-id^="pdf:"] {
+  cursor: pointer;
+}
+.cumlaude-prose .cite[data-work-id^="pdf:"]:hover {
+  text-decoration: underline;
+  text-decoration-color: rgb(17 98 172 / 0.45);
+  text-underline-offset: 3px;
+}

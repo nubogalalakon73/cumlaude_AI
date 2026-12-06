@@ -12,6 +12,8 @@ import { Bibliography } from "./Bibliography";
 import { CitationSearch } from "./CitationSearch";
 import { ChatPanel } from "./ChatPanel";
 import { LibraryPanel } from "./LibraryPanel";
+import { SourceViewer, type TraceTarget } from "./SourceViewer";
+import { claimBefore } from "@/lib/trace";
 import { listLibrary, type LibraryItem } from "@/lib/library";
 import { formatSources, searchChunks } from "@/lib/retrieve";
 import { GhostText, getGhost } from "@/lib/ghost-text";
@@ -85,6 +87,7 @@ export function Workspace() {
   const [dismissedStart, setDismissedStart] = useState<Record<string, true>>({});
   const [library, setLibrary] = useState<LibraryItem[]>([]);
   const libraryRef = useRef<LibraryItem[]>([]);
+  const [trace, setTrace] = useState<TraceTarget | null>(null);
   libraryRef.current = library;
 
   const docsRef = useRef(docs);
@@ -178,6 +181,17 @@ export function Workspace() {
         class: "cumlaude-prose",
         "data-testid": "editor",
         spellcheck: "true",
+      },
+      // Klik sitasi dari PDF: buka halaman sumber dan sorot kalimat pendukungnya.
+      handleClickOn: (view, pos, node) => {
+        const workId = node.type.name === "citation" ? (node.attrs.workId as string | null) : null;
+        if (!workId?.startsWith("pdf:")) return false;
+        const $pos = view.state.doc.resolve(pos);
+        const claim = claimBefore(docText(view.state.doc, $pos.start(), pos, " "));
+        const pageMatch = (node.attrs.label as string).match(/hlm\. (\d+)/);
+        setTrace({ itemId: workId.slice(4), claim: claim || undefined, page: pageMatch ? Number(pageMatch[1]) : undefined, citePos: pos });
+        setPanelOpen(true);
+        return false;
       },
     },
     onUpdate: ({ editor: ed, transaction }) => {
@@ -353,6 +367,17 @@ export function Workspace() {
     editor.chain().focus().insertContentAt(pos, content).run();
     updateDoc(activeDoc.id, { sources: { ...activeDoc.sources, [work.id]: work }, content: editor.getJSON() });
     showToast(`Sitasi ${label} disisipkan.`);
+  };
+
+  const addPageToCitation = (pos: number, page: number) => {
+    if (!editor || !activeDoc) return;
+    const node = editor.state.doc.nodeAt(pos);
+    if (node?.type.name !== "citation") return;
+    const work = activeDoc.sources[node.attrs.workId as string];
+    const base = work ? inTextCitation(work) : (node.attrs.label as string).replace(/, hlm\. \d+\)$/, ")");
+    const label = base.replace(/\)$/, `, hlm. ${page})`);
+    editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { ...node.attrs, label }));
+    showToast(`Sitasi diperbarui menjadi ${label}.`);
   };
 
   const citeFromSelection = () => {
@@ -548,9 +573,20 @@ export function Workspace() {
           <div className="fixed inset-0 z-30 bg-black/20 lg:hidden" onClick={() => setPanelOpen(false)} />
           <aside
             data-testid="right-panel"
-            className="fixed inset-y-0 right-0 z-40 flex w-[340px] max-w-[92vw] shrink-0 flex-col border-l border-secondary/70 bg-mist lg:static lg:z-auto"
+            className={`fixed inset-y-0 right-0 z-40 flex ${trace ? "w-[480px]" : "w-[340px]"} max-w-[92vw] shrink-0 flex-col border-l border-secondary/70 bg-mist lg:static lg:z-auto`}
           >
-            <div className="flex gap-1 border-b border-secondary/70 p-2" role="tablist">
+            {trace && (
+              <div className="min-h-0 flex-1">
+                <SourceViewer
+                  key={`${trace.itemId}:${trace.citePos ?? ""}:${trace.claim ?? ""}`}
+                  item={library.find((it) => it.id === trace.itemId)}
+                  target={trace}
+                  onClose={() => setTrace(null)}
+                  onAddPage={trace.citePos != null ? (page) => addPageToCitation(trace.citePos!, page) : undefined}
+                />
+              </div>
+            )}
+            <div className={trace ? "hidden" : "flex gap-1 border-b border-secondary/70 p-2"} role="tablist">
               {(
                 [
                   ["citations", "Sitasi", BookMarked],
@@ -572,12 +608,18 @@ export function Workspace() {
                 </button>
               ))}
             </div>
-            <div className="min-h-0 flex-1">
+            <div className={trace ? "hidden" : "min-h-0 flex-1"}>
               <div className={tab === "citations" ? "h-full" : "hidden"}>
                 <CitationSearch onInsert={insertCitation} citedIds={citedIds} seedQuery={seedQuery} />
               </div>
               <div className={tab === "library" ? "h-full" : "hidden"}>
-                <LibraryPanel items={library} setItems={setLibrary} onInsert={insertCitation} citedIds={citedIds} />
+                <LibraryPanel
+                  items={library}
+                  setItems={setLibrary}
+                  onInsert={insertCitation}
+                  onOpen={(itemId) => setTrace({ itemId })}
+                  citedIds={citedIds}
+                />
               </div>
               <div className={tab === "chat" ? "h-full" : "hidden"}>
                 <ChatPanel
@@ -587,6 +629,8 @@ export function Workspace() {
                   getContext={getContext}
                   getSources={getSources}
                   libraryCount={library.length}
+                  library={library}
+                  onTrace={(t) => setTrace(t)}
                 />
               </div>
             </div>

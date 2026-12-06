@@ -69,6 +69,9 @@ await page.route("**/api/ai", async (route) => {
     outline: "# BAB I PENDAHULUAN\n## 1.1 Latar Belakang\n## 1.2 Rumusan Masalah\n# BAB II TINJAUAN PUSTAKA\n## 2.1 Literasi Digital",
   };
   await new Promise((r) => setTimeout(r, 150));
+  if (body.mode === "chat" && body.sources) {
+    replies.chat = "Zettelkasten adalah metode mencatat dengan kartu bernomor yang saling terhubung (Wijaya, 2024, hlm. 2). Metode ini membantu membangun gagasan.";
+  }
   await route.fulfill({ status: 200, contentType: "text/plain; charset=utf-8", body: replies[body.mode] });
 });
 await page.route("https://api.openalex.org/**", (route) =>
@@ -579,6 +582,61 @@ await test("Pustaka: ghost-text ikut membaca PDF yang relevan", async () => {
   const call = aiCalls.slice(before).find((c) => c.mode === "complete");
   assert(call, "permintaan ghost-text terkirim");
   assert(call.sources && /kredibilitas/i.test(call.sources), `sumber: ${call.sources}`);
+});
+
+await test("Telusuri klaim: rujukan halaman di jawaban AI membuka PDF di halaman itu", async () => {
+  await page.getByTestId("tab-chat").click();
+  const ref = page.getByTestId("chat-trace").last();
+  await ref.waitFor();
+  await ref.click();
+  await page.getByTestId("source-viewer").waitFor();
+  const pg = await page.getByTestId("viewer-page").innerText();
+  if (!pg.includes("hlm. 2")) await page.getByTestId("viewer-close").click();
+  assert(pg.includes("hlm. 2"), `membuka hlm. 2: ${pg} · ${await page.getByTestId("chat-trace").last().innerText()}`);
+  assert((await page.getByTestId("viewer-claim").innerText()).includes("kartu bernomor"), "klaim dari jawaban AI");
+  await page.getByTestId("trace-highlight").first().waitFor({ timeout: 10000 });
+  await page.getByTestId("viewer-close").click();
+  await page.getByTestId("source-viewer").waitFor({ state: "detached" });
+});
+
+await test("Telusuri klaim: klik sitasi PDF di naskah menyorot kalimat sumber, lalu hlm. masuk ke sitasi", async () => {
+  await editor.click();
+  await page.keyboard.press("Control+End");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Mahasiswa yang terlatih menilai kredibilitas sumber menulis argumen yang lebih kokoh.", { delay: 2 });
+  await page.keyboard.press("Escape");
+  await page.getByTestId("tab-library").click();
+  await page.getByTestId("lib-cite").first().click();
+  const cite = page.locator('[data-testid=editor] .cite[data-work-id^="pdf:"]').last();
+  await cite.click();
+  await page.getByTestId("source-viewer").waitFor();
+  assert((await page.getByTestId("viewer-claim").innerText()).includes("kredibilitas sumber"), "klaim = kalimat sebelum sitasi");
+  const top = await page.getByTestId("evidence").first().innerText();
+  assert(top.includes("hlm. 1") && top.includes("kredibilitas") && top.includes("Cocok kuat"), top);
+  assert((await page.getByTestId("viewer-page").innerText()).includes("hlm. 1"), "membuka hlm. 1");
+  await page.getByTestId("trace-highlight").first().waitFor({ timeout: 10000 });
+  assert((await page.getByTestId("viewer-canvas").evaluate((c) => c.width)) > 100, "halaman PDF asli tergambar");
+  await page.getByTestId("viewer-add-page").click();
+  await page.waitForFunction(() => document.querySelector("[data-testid=editor]")?.textContent?.includes("(Wijaya, 2024, hlm. 1)"));
+  const bib = await page.getByTestId("bib-entry").allInnerTexts();
+  assert(bib.filter((b) => b.includes("Literasi Digital")).length === 1, "daftar pustaka tetap satu entri");
+  await page.getByTestId("viewer-close").click();
+});
+
+await test("Telusuri klaim: klaim yang tidak ada di PDF diberi peringatan", async () => {
+  await editor.click();
+  await page.keyboard.press("Control+End");
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Harga cabai rawit di pasar tradisional melonjak tajam menjelang lebaran.", { delay: 2 });
+  await page.keyboard.press("Escape");
+  await page.getByTestId("tab-library").click();
+  await page.getByTestId("lib-cite").first().click();
+  await page.locator('[data-testid=editor] .cite[data-work-id^="pdf:"]').last().click();
+  await page.getByTestId("viewer-weak").waitFor();
+  assert((await page.getByTestId("viewer-add-page").count()) === 0, "tidak menawarkan halaman untuk klaim lemah");
+  await page.getByTestId("viewer-close").click();
 });
 
 await test("Galat API tampil jelas ke pengguna", async () => {

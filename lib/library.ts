@@ -16,23 +16,26 @@ export interface LibraryItem {
 
 const DB = "cumlaude";
 const STORE = "library";
+/** Berkas PDF asli (Blob), dipisah dari teks supaya daftar pustaka tetap ringan dimuat. */
+const FILES = "files";
 
 function open(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB, 1);
+    const req = indexedDB.open(DB, 2);
     req.onupgradeneeded = () => {
       if (!req.result.objectStoreNames.contains(STORE)) req.result.createObjectStore(STORE, { keyPath: "id" });
+      if (!req.result.objectStoreNames.contains(FILES)) req.result.createObjectStore(FILES);
     };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
   });
 }
 
-async function tx<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+async function tx<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T>, store = STORE): Promise<T> {
   const db = await open();
   return new Promise((resolve, reject) => {
-    const t = db.transaction(STORE, mode);
-    const req = fn(t.objectStore(STORE));
+    const t = db.transaction(store, mode);
+    const req = fn(t.objectStore(store));
     t.oncomplete = () => resolve(req.result);
     t.onerror = () => reject(t.error);
   });
@@ -43,7 +46,12 @@ export async function listLibrary(): Promise<LibraryItem[]> {
   return all.sort((a, b) => b.addedAt - a.addedAt);
 }
 export const saveItem = (item: LibraryItem) => tx("readwrite", (s) => s.put(item));
-export const deleteItem = (id: string) => tx("readwrite", (s) => s.delete(id));
+export const deleteItem = async (id: string) => {
+  await tx("readwrite", (s) => s.delete(id));
+  await tx("readwrite", (s) => s.delete(id), FILES).catch(() => {});
+};
+export const saveFile = (id: string, file: Blob) => tx("readwrite", (s) => s.put(file, id), FILES);
+export const getFile = (id: string) => tx<Blob | undefined>("readonly", (s) => s.get(id) as IDBRequest<Blob | undefined>, FILES);
 
 /** Tebak tahun 4 digit yang masuk akal dari teks. */
 function guessYear(...texts: (string | undefined)[]): number | null {

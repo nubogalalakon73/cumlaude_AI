@@ -1,19 +1,20 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Check, FileText, Loader2, Pencil, Plus, Trash2, Upload } from "lucide-react";
-import { deleteItem, itemToWork, readPdf, saveItem, type LibraryItem } from "@/lib/library";
+import { BookOpen, Check, FileText, Loader2, Pencil, Plus, Trash2, Upload } from "lucide-react";
+import { deleteItem, itemToWork, readPdf, saveFile, saveItem, type LibraryItem } from "@/lib/library";
 import type { Work } from "@/lib/types";
 
 interface Props {
   items: LibraryItem[];
   setItems: (updater: (prev: LibraryItem[]) => LibraryItem[]) => void;
   onInsert: (work: Work) => void;
+  onOpen: (itemId: string) => void;
   citedIds: string[];
 }
 
 /** Pustaka PDF: unggah, baca teks di browser, sitasi dengan penulis + tahun yang bisa diedit. */
-export function LibraryPanel({ items, setItems, onInsert, citedIds }: Props) {
+export function LibraryPanel({ items, setItems, onInsert, onOpen, citedIds }: Props) {
   const [progress, setProgress] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
@@ -35,6 +36,7 @@ export function LibraryPanel({ items, setItems, onInsert, citedIds }: Props) {
         setProgress(`Membaca ${file.name}…`);
         const item = await readPdf(file, (p, t) => setProgress(`Membaca ${file.name} · hlm. ${p}/${t}`));
         await saveItem(item);
+        await saveFile(item.id, file).catch(() => {});
         setItems((prev) => [item, ...prev]);
         setEditing(item.id);
       } catch (e) {
@@ -176,6 +178,13 @@ export function LibraryPanel({ items, setItems, onInsert, citedIds }: Props) {
                           }`}
                         >
                           {cited ? <Check size={12} /> : <Plus size={12} />} {cited ? "Tersitasi" : "Sitasi"}
+                        </button>
+                        <button
+                          data-testid="lib-open"
+                          onClick={() => onOpen(it.id)}
+                          className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[12px] font-medium text-slate-600 hover:bg-slate-100 hover:text-ink"
+                        >
+                          <BookOpen size={12} /> Baca
                         </button>
                         <button onClick={() => setEditing(it.id)} aria-label="Edit data PDF" className="rounded-md p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700">
                           <Pencil size={13} />
