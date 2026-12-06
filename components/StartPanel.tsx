@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { STYLE_OPTIONS, type CiteStyle } from "@/lib/styles";
 import { ChevronDown, FileText, Loader2, RotateCcw, Sparkles, X } from "lucide-react";
 import { callAi } from "@/lib/ai-client";
 import { parseOutline, type OutlineItem } from "@/lib/outline";
@@ -14,15 +15,9 @@ const CHAPTERS = [
   { value: 5, label: "5 bab" },
   { value: 6, label: "6 bab" },
 ] as const;
-const STYLES = [
-  { id: "apa", label: "APA 7", ready: true },
-  { id: "mla", label: "MLA", ready: false },
-  { id: "ieee", label: "IEEE", ready: false },
-  { id: "harvard", label: "Harvard", ready: false },
-];
 
 interface Props {
-  onUse: (title: string, items: OutlineItem[]) => void;
+  onUse: (title: string, items: OutlineItem[], style: CiteStyle) => void;
   onBlank: () => void;
 }
 
@@ -31,6 +26,7 @@ export function StartPanel({ onUse, onBlank }: Props) {
   const [topic, setTopic] = useState("");
   const [kind, setKind] = useState<Kind>("Skripsi");
   const [chapters, setChapters] = useState<number | null>(null);
+  const [style, setStyle] = useState<CiteStyle>("apa");
   const [guide, setGuide] = useState("");
   const [guideOpen, setGuideOpen] = useState(false);
   const isThesis = THESIS.includes(kind);
@@ -117,15 +113,18 @@ export function StartPanel({ onUse, onBlank }: Props) {
         <div>
           <div className="text-[13px] font-semibold text-slate-600">Gaya sitasi</div>
           <div className="mt-1.5 flex flex-wrap gap-1.5">
-            {STYLES.map((s) => (
-              <span
+            {STYLE_OPTIONS.map((s) => (
+              <button
                 key={s.id}
-                title={s.ready ? undefined : "Segera hadir"}
-                className={`rounded-full border px-3 py-1 text-[13px] font-medium ${s.ready ? "border-primary bg-accent-soft text-primary" : "border-dashed border-secondary text-slate-400"}`}
+                type="button"
+                data-testid={`start-style-${s.id}`}
+                aria-pressed={style === s.id}
+                onClick={() => setStyle(s.id)}
+                title={s.hint}
+                className={`rounded-full border px-3 py-1 text-[13px] font-medium transition ${style === s.id ? "border-primary bg-primary text-white" : "border-secondary text-slate-600 hover:border-primary hover:text-primary"}`}
               >
                 {s.label}
-                {!s.ready && <span className="ml-1 text-[11px]">segera</span>}
-              </span>
+              </button>
             ))}
           </div>
         </div>
@@ -203,7 +202,7 @@ export function StartPanel({ onUse, onBlank }: Props) {
           <>
             <button
               data-testid="use-outline"
-              onClick={() => onUse(topic.trim(), items)}
+              onClick={() => onUse(topic.trim(), items, style)}
               className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-[14px] font-semibold text-white transition hover:bg-primary-dark"
             >
               <FileText size={16} /> Pakai kerangka ini

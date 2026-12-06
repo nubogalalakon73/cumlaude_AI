@@ -3,15 +3,17 @@
 import { useEffect, useRef, useState } from "react";
 import { BookOpen, Check, Loader2, Plus, Search } from "lucide-react";
 import type { Work } from "@/lib/types";
-import { inTextCitation, searchOpenAlex } from "@/lib/citation";
+import { searchOpenAlex } from "@/lib/citation";
+import { inText, type CiteStyle } from "@/lib/styles";
 
 interface Props {
   onInsert: (work: Work) => void;
   citedIds: string[];
   seedQuery: { text: string; nonce: number } | null;
+  style?: CiteStyle;
 }
 
-export function CitationSearch({ onInsert, citedIds, seedQuery }: Props) {
+export function CitationSearch({ onInsert, citedIds, seedQuery, style = "apa" }: Props) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<Work[] | null>(null);
   const [loading, setLoading] = useState(false);
@@ -106,7 +108,7 @@ export function CitationSearch({ onInsert, citedIds, seedQuery }: Props) {
                   </p>
                   {w.abstract && <p className="mt-2 line-clamp-3 text-xs leading-relaxed text-slate-600">{w.abstract}</p>}
                   <div className="mt-3 flex items-center justify-between gap-2">
-                    <code className="truncate rounded bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-500">{inTextCitation(w)}</code>
+                    <code className="truncate rounded bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-500">{inText(w, style, { n: citedIds.includes(w.id) ? citedIds.indexOf(w.id) + 1 : citedIds.length + 1 })}</code>
                     <button
                       data-testid="insert-citation"
                       onClick={() => onInsert(w)}

@@ -685,6 +685,44 @@ await test("Review klaim: klik kalimat memilihnya di naskah", async () => {
   assert(ok, `terpilih: ${await page.evaluate(() => window.getSelection()?.toString() ?? "")}`);
 });
 
+await test("Gaya sitasi: IEEE, Harvard, Chicago, lalu kembali ke APA tanpa kehilangan halaman", async () => {
+  const text = () => page.getByTestId("editor").innerText();
+  const style = page.getByTestId("cite-style");
+  await style.selectOption("ieee");
+  await page.waitForFunction(() => /\[1\]/.test(document.querySelector("[data-testid=editor]")?.textContent ?? ""));
+  assert(!(await text()).includes("(Wijaya, 2024"), "label APA sudah diganti");
+  assert((await text()).includes("[1, hlm. 1]") || (await text()).match(/\[\d+, hlm\. 1\]/), "halaman tetap ada di IEEE");
+  assert((await page.getByTestId("bib-entry").first().innerText()).startsWith("[1]"), "daftar pustaka bernomor");
+  await style.selectOption("harvard");
+  await page.waitForFunction(() => (document.querySelector("[data-testid=editor]")?.textContent ?? "").includes("(Wijaya 2024)"));
+  await style.selectOption("chicago");
+  await page.waitForFunction(() => (document.querySelector("[data-testid=editor]")?.textContent ?? "").includes("(Wijaya 2024, 1)"));
+  await style.selectOption("apa");
+  await page.waitForFunction(() => (document.querySelector("[data-testid=editor]")?.textContent ?? "").includes("(Wijaya, 2024, hlm. 1)"));
+  assert(!(await text()).includes("[1]"), "kembali ke APA");
+});
+
+await test("Ekspor Word: berkas .docx berformat skripsi lengkap dengan sitasi dan daftar pustaka", async () => {
+  await page.getByTestId("export-menu").click();
+  const [dl] = await Promise.all([page.waitForEvent("download"), page.getByTestId("export-docx").click()]);
+  assert(dl.suggestedFilename().endsWith(".docx"), dl.suggestedFilename());
+  const { execFileSync } = await import("node:child_process");
+  const xml = execFileSync("python3", ["-c", "import sys,zipfile;print(zipfile.ZipFile(sys.argv[1]).read('word/document.xml').decode())", await dl.path()]).toString();
+  assert(xml.includes("(Wijaya, 2024"), "sitasi ada di Word");
+  assert(xml.includes("DAFTAR PUSTAKA") && xml.includes("Literasi Digital dan Kualitas Penulisan Ilmiah"), "daftar pustaka ada");
+  assert(xml.includes("w:jc w:val=\"both\"") && xml.includes("w:line=\"360\""), "rata kiri-kanan, spasi 1,5");
+  assert(xml.includes("w:left=\"2268\""), "margin kiri 4 cm");
+});
+
+await test("Ekspor PDF: halaman cetak bersih berisi naskah dan daftar pustaka", async () => {
+  await page.getByTestId("export-menu").click();
+  await page.getByTestId("export-pdf").click();
+  const frame = page.frameLocator("[data-testid=print-frame]");
+  await frame.locator("section.refs").waitFor({ state: "attached" });
+  const text = await frame.locator("body").innerText();
+  assert(text.includes("DAFTAR PUSTAKA") && text.includes("(Wijaya, 2024"), text.slice(0, 200));
+});
+
 await test("Galat API tampil jelas ke pengguna", async () => {
   await page.unroute("**/api/ai");
   await page.route("**/api/ai", (route) =>

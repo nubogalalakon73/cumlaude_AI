@@ -16,6 +16,8 @@ export interface CumlaudeDoc {
   content: JSONContent | null;
   /** Metadata karya yang pernah disitasi, dikunci dengan Work.id */
   sources: Record<string, Work>;
+  /** Gaya sitasi naskah; kosong = APA 7 */
+  style?: import("./styles").CiteStyle;
   updatedAt: number;
 }
 

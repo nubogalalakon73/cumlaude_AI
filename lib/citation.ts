@@ -9,7 +9,7 @@ export function surname(fullName: string) {
   return parts[parts.length - 1];
 }
 
-function initials(fullName: string) {
+export function initials(fullName: string) {
   const clean = fullName.trim().replace(/\s+/g, " ");
   const parts = clean.includes(",")
     ? clean.split(",").slice(1).join(" ").trim().split(" ")

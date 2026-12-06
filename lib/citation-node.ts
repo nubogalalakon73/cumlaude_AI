@@ -21,6 +21,11 @@ export const CitationNode = Node.create({
         parseHTML: (el) => el.getAttribute("data-work-id"),
         renderHTML: (attrs) => ({ "data-work-id": attrs.workId }),
       },
+      page: {
+        default: null,
+        parseHTML: (el) => Number(el.getAttribute("data-page")) || null,
+        renderHTML: (attrs) => (attrs.page ? { "data-page": attrs.page } : {}),
+      },
       label: {
         default: "",
         parseHTML: (el) => el.textContent ?? "",

@@ -23,6 +23,7 @@ export interface ClaimReview {
   citePos?: number;
   workId?: string;
   sourceLabel?: string;
+  page?: number;
   evidence?: Evidence;
   /** Untuk kalimat tanpa sitasi: PDF di pustaka yang tampak mendukung */
   suggestion?: { itemId: string; evidence: Evidence };
@@ -105,12 +106,12 @@ export function reviewDoc(doc: PMNode, sources: Record<string, Work>, library: L
         let r: ClaimReview;
         if (workId?.startsWith("pdf:")) {
           const it = byId.get(workId.slice(4));
-          const page = Number(label.match(/hlm\. (\d+)/)?.[1]) || undefined;
-          if (!it) r = { status: "missing", claim, from, to, citePos, workId, sourceLabel: label };
+          const page = (node.attrs.page as number | null) ?? undefined;
+          if (!it) r = { status: "missing", claim, from, to, citePos, workId, sourceLabel: label, page };
           else {
             const ev = findEvidence(it, claim, page, 1)[0];
             const ok = ev && strength(ev.score) !== "lemah";
-            r = { status: ok ? "supported" : "weak", claim, from, to, citePos, workId, sourceLabel: label, evidence: ev };
+            r = { status: ok ? "supported" : "weak", claim, from, to, citePos, workId, sourceLabel: label, evidence: ev, page };
           }
         } else {
           const w = sources[workId];

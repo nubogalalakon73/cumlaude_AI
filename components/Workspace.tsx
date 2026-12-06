@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Placeholder from "@tiptap/extension-placeholder";
-import { BookMarked, Library, Loader2, MessagesSquare, ScanSearch, PanelLeftOpen, PanelRightClose, PanelRightOpen } from "lucide-react";
+import { BookMarked, Download, Library, Loader2, MessagesSquare, ScanSearch, PanelLeftOpen, PanelRightClose, PanelRightOpen } from "lucide-react";
 
 import { Sidebar } from "./Sidebar";
 import { SelectionToolbar } from "./SelectionToolbar";
@@ -16,11 +16,12 @@ import { SourceViewer, type TraceTarget } from "./SourceViewer";
 import { claimBefore } from "@/lib/trace";
 import { ReviewPanel } from "./ReviewPanel";
 import { reviewDoc, type ClaimReview } from "@/lib/review";
+import { exportDocx, exportPdf } from "@/lib/export";
 import { itemToWork, listLibrary, type LibraryItem } from "@/lib/library";
 import { formatSources, searchChunks } from "@/lib/retrieve";
 import { GhostText, getGhost } from "@/lib/ghost-text";
 import { CitationNode, collectCitedIds, docText } from "@/lib/citation-node";
-import { inTextCitation } from "@/lib/citation";
+import { inText, type CiteStyle } from "@/lib/styles";
 import { callAi } from "@/lib/ai-client";
 import { createDoc, loadDocs, saveDocs } from "@/lib/storage";
 import { outlineToDoc, type OutlineItem } from "@/lib/outline";
@@ -49,17 +50,48 @@ function tidySuggestion(raw: string, before: string) {
   return (needsSpace ? " " : "") + s;
 }
 
-/** Ubah teks "(Nama, Tahun)" hasil AI kembali menjadi node sitasi, supaya daftar pustaka tetap utuh. */
-function restoreCitations(editor: Editor, from: number, to: number, sources: Record<string, Work>) {
+type CiteAttrs = { workId: string; label: string; page: number | null };
+
+/** Sitasi yang ada di rentang dokumen, untuk dikembalikan setelah AI menulis ulang teksnya. */
+function citationsIn(editor: Editor, from: number, to: number) {
+  const out: CiteAttrs[] = [];
+  editor.state.doc.nodesBetween(from, to, (node) => {
+    if (node.type.name === "citation" && !out.some((c) => c.label === node.attrs.label)) out.push(node.attrs as CiteAttrs);
+  });
+  return out;
+}
+
+/** Hitung ulang label semua sitasi sesuai gaya (dan nomor urut untuk IEEE). */
+function relabelCitations(editor: Editor, sources: Record<string, Work>, style: CiteStyle) {
+  const order: string[] = [];
+  const tr = editor.state.tr;
+  let changed = false;
+  editor.state.doc.descendants((node, pos) => {
+    if (node.type.name !== "citation") return;
+    const id = node.attrs.workId as string;
+    if (!order.includes(id)) order.push(id);
+    const w = sources[id];
+    if (!w) return;
+    const label = inText(w, style, { n: order.indexOf(id) + 1, page: node.attrs.page });
+    if (label !== node.attrs.label) {
+      tr.setNodeMarkup(pos, undefined, { ...node.attrs, label });
+      changed = true;
+    }
+  });
+  if (changed) editor.view.dispatch(tr.setMeta("addToHistory", false).setMeta("relabel", true));
+}
+
+/** Ubah label sitasi di teks hasil AI kembali menjadi node sitasi, supaya daftar pustaka tetap utuh. */
+function restoreCitations(editor: Editor, from: number, to: number, cites: CiteAttrs[]) {
   const type = editor.schema.nodes.citation;
-  const entries = Object.values(sources).map((w) => [w.id, inTextCitation(w)] as const);
-  const hits: { pos: number; len: number; id: string; label: string }[] = [];
+  const entries = cites.map((c) => [c, c.label] as const);
+  const hits: { pos: number; len: number; attrs: CiteAttrs; label: string }[] = [];
   editor.state.doc.nodesBetween(from, Math.min(to, editor.state.doc.content.size), (node, pos) => {
     if (!node.isText || !node.text) return;
     for (const [id, label] of entries) {
       let idx = node.text.indexOf(label);
       while (idx !== -1) {
-        hits.push({ pos: pos + idx, len: label.length, id, label });
+        hits.push({ pos: pos + idx, len: label.length, attrs: id, label });
         idx = node.text.indexOf(label, idx + label.length);
       }
     }
@@ -67,7 +99,7 @@ function restoreCitations(editor: Editor, from: number, to: number, sources: Rec
   if (hits.length === 0) return;
   const tr = editor.state.tr;
   hits.sort((a, b) => b.pos - a.pos);
-  for (const h of hits) tr.replaceWith(h.pos, h.pos + h.len, type.create({ workId: h.id, label: h.label }));
+  for (const h of hits) tr.replaceWith(h.pos, h.pos + h.len, type.create(h.attrs));
   editor.view.dispatch(tr);
 }
 
@@ -91,6 +123,7 @@ export function Workspace() {
   const libraryRef = useRef<LibraryItem[]>([]);
   const [trace, setTrace] = useState<TraceTarget | null>(null);
   const [reviews, setReviews] = useState<ClaimReview[]>([]);
+  const [exportOpen, setExportOpen] = useState(false);
   libraryRef.current = library;
 
   const docsRef = useRef(docs);
@@ -191,8 +224,7 @@ export function Workspace() {
         if (!workId?.startsWith("pdf:")) return false;
         const $pos = view.state.doc.resolve(pos);
         const claim = claimBefore(docText(view.state.doc, $pos.start(), pos, " "));
-        const pageMatch = (node.attrs.label as string).match(/hlm\. (\d+)/);
-        setTrace({ itemId: workId.slice(4), claim: claim || undefined, page: pageMatch ? Number(pageMatch[1]) : undefined, citePos: pos });
+        setTrace({ itemId: workId.slice(4), claim: claim || undefined, page: (node.attrs.page as number | null) ?? undefined, citePos: pos });
         setPanelOpen(true);
         return false;
       },
@@ -202,6 +234,12 @@ export function Workspace() {
       setWords(countWords(text));
       setCitedIds(collectCitedIds(ed.state.doc));
       if (loadingDoc.current || !transaction.docChanged) return;
+
+      // IEEE: nomor sitasi mengikuti urutan kemunculan, jadi hitung ulang setiap kali naskah berubah.
+      const cur = docsRef.current.find((d) => d.id === activeRef.current);
+      if (cur?.style === "ieee" && !transaction.getMeta("relabel")) {
+        queueMicrotask(() => relabelCitations(ed, docsRef.current.find((d) => d.id === cur.id)?.sources ?? cur.sources, "ieee"));
+      }
 
       const id = activeRef.current;
       if (id) {
@@ -328,9 +366,9 @@ export function Workspace() {
 
   /* ---------- Panel awal: kerangka dari AI ---------- */
 
-  const applyOutline = (title: string, items: OutlineItem[]) => {
+  const applyOutline = (title: string, items: OutlineItem[], style: CiteStyle = "apa") => {
     if (!editor || !activeId) return;
-    updateDoc(activeId, { title: title.charAt(0).toUpperCase() + title.slice(1) });
+    updateDoc(activeId, { title: title.charAt(0).toUpperCase() + title.slice(1), style });
     editor.commands.setContent(outlineToDoc(items), { emitUpdate: true });
     // Kursor ke paragraf kosong pertama, siap menulis Latar Belakang.
     let target = 1;
@@ -350,9 +388,17 @@ export function Workspace() {
 
   /* ---------- Sitasi ---------- */
 
+  const citeStyle: CiteStyle = activeDoc?.style ?? "apa";
+
+  const changeStyle = (style: CiteStyle) => {
+    if (!editor || !activeDoc) return;
+    updateDoc(activeDoc.id, { style });
+    relabelCitations(editor, activeDoc.sources, style);
+  };
+
   const insertCitation = (work: Work) => {
     if (!editor || !activeDoc) return;
-    const label = inTextCitation(work);
+    const label = inText(work, citeStyle, { n: citedIds.includes(work.id) ? citedIds.indexOf(work.id) + 1 : citedIds.length + 1 });
     const size = editor.state.doc.content.size;
     const sel = lastSelection.current;
     let pos = sel ? Math.min(sel.to, size) : size - 1;
@@ -362,25 +408,29 @@ export function Workspace() {
 
     const before = docText(editor.state.doc, Math.max(0, pos - 1), pos).slice(-1);
     const after = docText(editor.state.doc, pos, Math.min(size, pos + 1)).slice(0, 1);
-    const content: ({ type: "text"; text: string } | { type: "citation"; attrs: { workId: string; label: string } })[] = [];
+    const content: ({ type: "text"; text: string } | { type: "citation"; attrs: { workId: string; label: string; page: null } })[] = [];
     if (before && !/\s/.test(before)) content.push({ type: "text", text: " " });
-    content.push({ type: "citation", attrs: { workId: work.id, label } });
+    content.push({ type: "citation", attrs: { workId: work.id, label, page: null } });
     if (after && /[\p{L}\p{N}]/u.test(after)) content.push({ type: "text", text: " " });
 
     editor.chain().focus().insertContentAt(pos, content).run();
-    updateDoc(activeDoc.id, { sources: { ...activeDoc.sources, [work.id]: work }, content: editor.getJSON() });
-    showToast(`Sitasi ${label} disisipkan.`);
+    const sources = { ...activeDoc.sources, [work.id]: work };
+    relabelCitations(editor, sources, citeStyle);
+    updateDoc(activeDoc.id, { sources, content: editor.getJSON() });
+    let finalLabel = label;
+    editor.state.doc.nodesBetween(pos, Math.min(pos + 3, editor.state.doc.content.size), (n) => {
+      if (n.type.name === "citation" && n.attrs.workId === work.id) finalLabel = n.attrs.label;
+    });
+    showToast(`Sitasi ${finalLabel} disisipkan.`);
   };
 
   const addPageToCitation = (pos: number, page: number) => {
     if (!editor || !activeDoc) return;
     const node = editor.state.doc.nodeAt(pos);
     if (node?.type.name !== "citation") return;
-    const work = activeDoc.sources[node.attrs.workId as string];
-    const base = work ? inTextCitation(work) : (node.attrs.label as string).replace(/, hlm\. \d+\)$/, ")");
-    const label = base.replace(/\)$/, `, hlm. ${page})`);
-    editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { ...node.attrs, label }));
-    showToast(`Sitasi diperbarui menjadi ${label}.`);
+    editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { ...node.attrs, page }));
+    relabelCitations(editor, activeDoc.sources, citeStyle);
+    showToast(`Sitasi diperbarui menjadi ${editor.state.doc.nodeAt(pos)?.attrs.label ?? ""}.`);
   };
 
   /* ---------- Review klaim ---------- */
@@ -429,6 +479,13 @@ export function Workspace() {
     const { from, to } = editor.state.selection;
     if (from === to) return;
     const text = docText(editor.state.doc, from, to, "\n");
+    const cites = citationsIn(editor, from, to);
+    if (citeStyle !== "ieee") {
+      for (const w of Object.values(activeDoc.sources)) {
+        const label = inText(w, citeStyle);
+        if (!cites.some((c) => c.label === label)) cites.push({ workId: w.id, label, page: null });
+      }
+    }
     const context = docText(editor.state.doc, 0, from, "\n\n");
     const docAtStart = editor.state.doc;
     setBusy(mode);
@@ -447,7 +504,7 @@ export function Workspace() {
         editor.chain().focus().insertContentAt({ from, to }, { type: "text", text: paragraphs.join(" ") }).run();
       }
       const end = editor.state.selection.to;
-      restoreCitations(editor, from, end, activeDoc.sources);
+      restoreCitations(editor, from, end, cites);
       showToast(mode === "paraphrase" ? "Teks berhasil diparafrasekan." : "Argumen berhasil diperluas.");
     } catch (e) {
       showToast((e as Error).message);
@@ -515,6 +572,50 @@ export function Workspace() {
               </button>
             )}
           </div>
+          <div className="flex items-center gap-1">
+          <div className="relative">
+            <button
+              data-testid="export-menu"
+              onClick={() => setExportOpen((v) => !v)}
+              aria-expanded={exportOpen}
+              className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-[13px] font-medium text-slate-600 transition hover:bg-slate-100 hover:text-ink"
+            >
+              <Download size={15} /> Unduh
+            </button>
+            {exportOpen && (
+              <>
+                <div className="fixed inset-0 z-40" onClick={() => setExportOpen(false)} />
+                <div className="absolute right-0 z-50 mt-1 w-56 overflow-hidden rounded-xl border border-secondary/70 bg-white p-1 shadow-[0_8px_24px_rgba(7,9,10,0.12)]">
+                  {(
+                    [
+                      ["docx", "Word (.docx)", "Format skripsi: TNR 12, spasi 1,5"],
+                      ["pdf", "PDF", "Lewat dialog cetak, pilih Simpan sebagai PDF"],
+                    ] as const
+                  ).map(([key, label, hint]) => (
+                    <button
+                      key={key}
+                      data-testid={`export-${key}`}
+                      onClick={() => {
+                        setExportOpen(false);
+                        if (!editor || !activeDoc) return;
+                        if (key === "docx") {
+                          void exportDocx(activeDoc.title, editor.getJSON(), citedWorks, citeStyle, citedIds)
+                            .then(() => showToast("Naskah diunduh sebagai Word."))
+                            .catch(() => showToast("Gagal membuat berkas Word. Coba lagi."));
+                        } else {
+                          exportPdf(activeDoc.title, editor.getHTML(), citedWorks, citeStyle, citedIds);
+                        }
+                      }}
+                      className="block w-full rounded-lg px-3 py-2 text-left hover:bg-mist"
+                    >
+                      <span className="block text-[13px] font-medium text-ink">{label}</span>
+                      <span className="block text-[11.5px] text-slate-500">{hint}</span>
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+          </div>
           <button
             data-testid="toggle-panel"
             onClick={() => setPanelOpen((v) => !v)}
@@ -524,6 +625,7 @@ export function Workspace() {
           >
             {panelOpen ? <PanelRightClose size={18} /> : <PanelRightOpen size={18} />}
           </button>
+          </div>
         </header>
 
         <div className="flex-1 overflow-y-auto" id="canvas-scroll">
@@ -557,7 +659,7 @@ export function Workspace() {
               {editor && <SelectionToolbar editor={editor} busy={busy} onParaphrase={() => void runRewrite("paraphrase")} onExpand={() => void runRewrite("expand")} onCite={citeFromSelection} />}
               <EditorContent editor={editor} />
             </div>
-            <Bibliography works={citedWorks} />
+            <Bibliography works={citedWorks} style={citeStyle} citedIds={citedIds} onStyle={changeStyle} />
           </div>
         </div>
 
@@ -642,7 +744,7 @@ export function Workspace() {
             </div>
             <div className={trace ? "hidden" : "min-h-0 flex-1"}>
               <div className={tab === "citations" ? "h-full" : "hidden"}>
-                <CitationSearch onInsert={insertCitation} citedIds={citedIds} seedQuery={seedQuery} />
+                <CitationSearch onInsert={insertCitation} citedIds={citedIds} seedQuery={seedQuery} style={citeStyle} />
               </div>
               <div className={tab === "library" ? "h-full" : "hidden"}>
                 <LibraryPanel
@@ -664,7 +766,7 @@ export function Workspace() {
                       itemId: r.workId!.slice(4),
                       claim: r.claim,
                       citePos: r.citePos,
-                      page: Number(r.sourceLabel?.match(/hlm\. (\d+)/)?.[1]) || undefined,
+                      page: r.page,
                     })
                   }
                   onCiteSuggestion={citeSuggestion}
