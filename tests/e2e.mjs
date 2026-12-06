@@ -1,0 +1,349 @@
+// Uji end-to-end Cumlaude AI dengan Playwright.
+// Jalankan server dulu (npm run build && npm start), lalu: BASE_URL=http://localhost:3000 npm run test:e2e
+// Balasan /api/ai dan OpenAlex dipalsukan supaya tes tidak butuh kunci API atau internet.
+import { createRequire } from "node:module";
+const require = createRequire(import.meta.url);
+const { chromium } = require("playwright");
+
+const BASE = process.env.BASE_URL || "http://localhost:3000";
+const SHOTS = process.env.SHOTS_DIR || null;
+
+const WORKS = {
+  results: [
+    {
+      id: "https://openalex.org/W111",
+      display_name: "Literasi digital mahasiswa di era kecerdasan buatan",
+      publication_year: 2024,
+      doi: "https://doi.org/10.1234/abc.2024.01",
+      authorships: [{ author: { display_name: "Budi Wijaya" } }],
+      primary_location: { source: { display_name: "Jurnal Pendidikan Indonesia" } },
+      abstract_inverted_index: { Penelitian: [0], ini: [1], mengkaji: [2], literasi: [3], digital: [4] },
+    },
+    {
+      id: "https://openalex.org/W222",
+      display_name: "Academic writing support with generative models",
+      publication_year: 2021,
+      doi: null,
+      authorships: [
+        { author: { display_name: "Sari Lestari" } },
+        { author: { display_name: "Andi Pratama" } },
+        { author: { display_name: "Maya Putri" } },
+      ],
+      primary_location: { source: { display_name: "Computers & Education" } },
+      abstract_inverted_index: null,
+    },
+  ],
+};
+
+const results = [];
+async function test(name, fn) {
+  try {
+    await fn();
+    results.push([true, name]);
+    console.log(`  ✓ ${name}`);
+  } catch (e) {
+    results.push([false, name]);
+    console.log(`  ✗ ${name}\n    ${e.message.split("\n")[0]}`);
+  }
+}
+function assert(cond, msg) {
+  if (!cond) throw new Error(msg);
+}
+
+const browser = await chromium.launch();
+const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+const page = await context.newPage();
+const consoleErrors = [];
+page.on("console", (m) => m.type() === "error" && consoleErrors.push(m.text()));
+page.on("pageerror", (e) => consoleErrors.push(e.message));
+
+const aiCalls = [];
+await page.route("**/api/ai", async (route) => {
+  const body = route.request().postDataJSON();
+  aiCalls.push(body);
+  const replies = {
+    complete: "sehingga mahasiswa perlu dibekali kemampuan menilai sumber secara kritis sebelum menggunakannya dalam karya ilmiah.",
+    paraphrase: "Kemampuan literasi digital menjadi bekal penting bagi mahasiswa (Wijaya, 2024).",
+    expand: "Literasi digital tidak sekadar kemampuan teknis, melainkan juga kecakapan berpikir kritis terhadap informasi.",
+    chat: "Berikut kerangka yang saya sarankan:\n1. Pendahuluan\n2. Tinjauan pustaka\n3. Metode",
+  };
+  await new Promise((r) => setTimeout(r, 150));
+  await route.fulfill({ status: 200, contentType: "text/plain; charset=utf-8", body: replies[body.mode] });
+});
+await page.route("https://api.openalex.org/**", (route) =>
+  route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(WORKS), headers: { "access-control-allow-origin": "*" } }),
+);
+
+const editor = page.getByTestId("editor");
+
+console.log("Cumlaude AI — uji end-to-end");
+await page.goto(BASE);
+await page.evaluate(() => localStorage.clear());
+await page.reload();
+
+await test("Tata letak tiga kolom tampil", async () => {
+  await page.getByTestId("sidebar").waitFor();
+  await page.getByTestId("right-panel").waitFor();
+  await editor.waitFor();
+  const sb = await page.getByTestId("sidebar").boundingBox();
+  const rp = await page.getByTestId("right-panel").boundingBox();
+  assert(Math.round(sb.width) === 260, `lebar sidebar ${sb.width}`);
+  assert(Math.round(rp.width) === 340, `lebar panel ${rp.width}`);
+});
+
+await test("Brand Cumlaude AI dan judul halaman", async () => {
+  assert((await page.title()).includes("Cumlaude AI"), "judul halaman");
+  assert(await page.getByText("Cumlaude AI", { exact: true }).first().isVisible(), "logo");
+});
+
+await test("Judul dokumen bisa diketik dan muncul di sidebar", async () => {
+  await page.getByTestId("doc-title").fill("Literasi Digital Mahasiswa");
+  await page.getByTestId("doc-item").first().getByText("Literasi Digital Mahasiswa").waitFor();
+});
+
+await test("Penghitung kata bekerja", async () => {
+  await editor.click();
+  await page.keyboard.type("Satu dua tiga empat lima");
+  await page.getByTestId("word-count").getByText("5 kata").waitFor();
+});
+
+await test("Ghost-text muncul setelah jeda 1,2 detik", async () => {
+  await page.keyboard.type(" dan teknologi AI berkembang pesat");
+  await page.getByTestId("ghost-text").waitFor({ timeout: 5000 });
+  const call = aiCalls.findLast((c) => c.mode === "complete");
+  assert(call && call.text.endsWith("berkembang pesat"), "konteks autocomplete");
+  const color = await page.getByTestId("ghost-text").evaluate((el) => getComputedStyle(el).color);
+  assert(color === "rgb(156, 163, 175)", `warna ghost ${color}`);
+});
+
+await test("Tab menerima saran dan fokus tetap di editor", async () => {
+  await page.keyboard.press("Tab");
+  await page.getByTestId("ghost-text").waitFor({ state: "detached" });
+  const text = await editor.innerText();
+  assert(text.includes("pesat sehingga mahasiswa perlu dibekali"), "teks saran masuk");
+  const focused = await page.evaluate(() => document.activeElement?.getAttribute("data-testid"));
+  assert(focused === "editor", `fokus pindah ke ${focused}`);
+});
+
+await test("Escape membatalkan saran", async () => {
+  await page.keyboard.type(" Lalu");
+  await page.getByTestId("ghost-text").waitFor({ timeout: 5000 });
+  await page.keyboard.press("Escape");
+  await page.getByTestId("ghost-text").waitFor({ state: "detached" });
+  assert(!(await editor.innerText()).includes("Lalu sehingga"), "saran tidak boleh masuk");
+});
+
+await test("Mengetik lagi membatalkan saran", async () => {
+  await page.keyboard.type(" kita");
+  await page.getByTestId("ghost-text").waitFor({ timeout: 5000 });
+  await page.keyboard.type(" x");
+  assert((await page.getByTestId("ghost-text").count()) === 0, "ghost harus hilang saat mengetik");
+});
+
+await test("Sakelar Autocomplete OFF menghentikan saran", async () => {
+  await page.getByTestId("autocomplete-toggle").click();
+  await page.getByTestId("autocomplete-toggle").getByText("OFF").waitFor();
+  const before = aiCalls.length;
+  await editor.click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" tanpa saran");
+  await page.waitForTimeout(1800);
+  assert(aiCalls.length === before, "tidak boleh ada panggilan AI");
+  await page.getByTestId("autocomplete-toggle").click();
+  await page.getByTestId("autocomplete-toggle").getByText("ON").waitFor();
+});
+
+await test("Toolbar mengambang muncul saat teks diblok", async () => {
+  await editor.click();
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Literasi digital penting");
+  await page.keyboard.press("Shift+Home");
+  await page.getByTestId("selection-toolbar").waitFor({ state: "visible" });
+  for (const id of ["tb-bold", "tb-italic", "tb-heading", "tb-paraphrase", "tb-expand", "tb-cite"]) {
+    assert(await page.getByTestId(id).isVisible(), `${id} tidak terlihat`);
+  }
+});
+
+await test("Tombol Tebal dan Judul bagian bekerja", async () => {
+  await page.getByTestId("tb-bold").click();
+  assert((await editor.locator("strong").count()) > 0, "teks tebal");
+  await page.getByTestId("tb-bold").click();
+  await page.getByTestId("tb-heading").click();
+  assert((await editor.locator("h2").count()) === 1, "heading");
+  await page.getByTestId("tb-heading").click();
+  assert((await editor.locator("h2").count()) === 0, "heading dilepas");
+});
+
+await test("Pencarian OpenAlex menampilkan kartu hasil", async () => {
+  await page.getByTestId("citation-search").fill("literasi digital");
+  await page.getByTestId("citation-search").press("Enter");
+  await page.getByTestId("citation-card").first().waitFor();
+  assert((await page.getByTestId("citation-card").count()) === 2, "jumlah kartu");
+  const first = await page.getByTestId("citation-card").first().innerText();
+  assert(first.includes("Budi Wijaya") && first.includes("2024"), "penulis & tahun");
+  assert(first.includes("Penelitian ini mengkaji literasi digital"), "abstrak disusun ulang");
+});
+
+await test("Sisipkan Sitasi di posisi kursor + daftar pustaka APA", async () => {
+  await editor.getByText("Literasi digital penting").click();
+  await page.keyboard.press("End");
+  await page.getByTestId("insert-citation").first().click();
+  await editor.locator(".cite", { hasText: "(Wijaya, 2024)" }).waitFor();
+  const para = await editor.locator("p", { hasText: "Literasi digital penting" }).innerText();
+  assert(para.trim() === "Literasi digital penting (Wijaya, 2024)", `paragraf: ${await editor.innerHTML()}`);
+  const bib = await page.getByTestId("bib-entry").first().innerText();
+  assert(bib.startsWith("Wijaya, B. (2024). Literasi digital mahasiswa"), `entri: ${bib}`);
+  assert(bib.includes("https://doi.org/10.1234/abc.2024.01"), "DOI");
+});
+
+await test("Sitasi tiga penulis memakai 'dkk.' dan daftar pustaka urut abjad", async () => {
+  await page.getByTestId("insert-citation").nth(1).click();
+  await editor.locator(".cite", { hasText: "(Lestari dkk., 2021)" }).waitFor();
+  const entries = await page.getByTestId("bib-entry").allInnerTexts();
+  assert(entries.length === 2, "dua entri");
+  assert(entries[0].startsWith("Lestari, S., Pratama, A., & Putri, M. (2021)"), `urutan: ${entries[0]}`);
+});
+
+await test("Menghapus sitasi dari naskah ikut menghapus entri pustaka", async () => {
+  await editor.getByText("Literasi digital penting").click();
+  await page.keyboard.press("End");
+  for (let i = 0; i < "(Lestari dkk., 2021)".length + 1; i++) await page.keyboard.press("Backspace");
+  await page.waitForFunction(() => document.querySelectorAll("[data-testid=bib-entry]").length === 1);
+});
+
+await test("Parafrase AI mengganti teks terpilih dan mempertahankan sitasi", async () => {
+  await editor.getByText("Literasi digital penting").click();
+  await page.keyboard.press("End");
+  await page.keyboard.press("Shift+Home");
+  await page.getByTestId("tb-paraphrase").click();
+  await editor.getByText("Kemampuan literasi digital menjadi bekal").waitFor();
+  const call = aiCalls.findLast((c) => c.mode === "paraphrase");
+  assert(call.text.includes("(Wijaya, 2024)"), "teks dikirim ke AI");
+  await editor.locator(".cite", { hasText: "(Wijaya, 2024)" }).waitFor();
+  assert((await page.getByTestId("bib-entry").count()) === 1, "pustaka tetap ada");
+});
+
+await test("Perluas Argumen AI", async () => {
+  await editor.click();
+  await page.keyboard.press("Control+End");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Literasi itu penting.");
+  await page.keyboard.press("Shift+Home");
+  await page.getByTestId("tb-expand").click();
+  await editor.getByText("tidak sekadar kemampuan teknis").waitFor();
+});
+
+await test("Sisipkan Sitasi dari toolbar membuka panel dengan kata kunci", async () => {
+  await editor.getByText("tidak sekadar kemampuan teknis").click({ clickCount: 3 });
+  await page.getByTestId("tb-cite").waitFor({ state: "visible" });
+  await page.getByTestId("tb-cite").click();
+  await page.waitForFunction(() => document.querySelector("[data-testid=citation-search]").value.startsWith("Literasi digital tidak"));
+  const q = await page.getByTestId("citation-search").inputValue();
+  assert(q.startsWith("Literasi digital tidak sekadar"), `kata kunci: ${q} | ${await editor.innerHTML()}`);
+  await page.getByTestId("citation-card").first().waitFor();
+});
+
+await test("Diskusi AI mengirim konteks naskah dan menampilkan balasan", async () => {
+  await page.getByTestId("tab-chat").click();
+  await page.getByTestId("chat-input").fill("Buatkan kerangka");
+  await page.getByTestId("chat-send").click();
+  await page.getByTestId("chat-assistant").getByText("Tinjauan pustaka").waitFor();
+  const call = aiCalls.findLast((c) => c.mode === "chat");
+  assert(call.context.includes("# Literasi Digital Mahasiswa"), "judul dalam konteks");
+  assert(call.context.includes("(Wijaya, 2024)"), "isi naskah dalam konteks");
+  assert(call.messages.at(-1).content === "Buatkan kerangka", "pesan pengguna");
+});
+
+await test("Naskah tersimpan setelah reload", async () => {
+  await page.waitForTimeout(600);
+  await page.reload();
+  await editor.waitFor();
+  assert((await page.getByTestId("doc-title").inputValue()) === "Literasi Digital Mahasiswa", "judul");
+  await editor.locator(".cite", { hasText: "(Wijaya, 2024)" }).waitFor();
+  assert((await page.getByTestId("bib-entry").count()) === 1, "daftar pustaka tersimpan");
+});
+
+await test("Dokumen baru dan pindah dokumen", async () => {
+  await page.getByRole("button", { name: "Dokumen Baru" }).click();
+  await page.waitForFunction(() => document.querySelectorAll("[data-testid=doc-item]").length === 2);
+  assert((await page.getByTestId("doc-title").inputValue()) === "", "dokumen baru kosong");
+  assert((await page.getByTestId("bib-entry").count()) === 0, "tanpa pustaka");
+  await page.getByTestId("doc-title").fill("Naskah Kedua");
+  await editor.click();
+  await page.keyboard.type("Isi naskah kedua.");
+  await page.getByTestId("doc-item").filter({ hasText: "Literasi Digital" }).click();
+  await editor.locator(".cite").first().waitFor();
+  await page.getByTestId("doc-item").filter({ hasText: "Naskah Kedua" }).click();
+  await editor.getByText("Isi naskah kedua.").waitFor();
+});
+
+await test("Hapus dokumen", async () => {
+  const item = page.getByTestId("doc-item").filter({ hasText: "Naskah Kedua" });
+  await item.hover();
+  await page.locator("li", { has: item }).getByTestId("doc-delete").click();
+  await page.waitForFunction(() => document.querySelectorAll("[data-testid=doc-item]").length === 1);
+  assert((await page.getByTestId("doc-title").inputValue()) === "Literasi Digital Mahasiswa", "pindah ke dokumen tersisa");
+});
+
+await test("Sidebar bisa ditutup dan dibuka", async () => {
+  await page.getByRole("button", { name: "Tutup sidebar" }).click();
+  await page.getByTestId("sidebar").waitFor({ state: "detached" });
+  await page.getByTestId("open-sidebar").click();
+  await page.getByTestId("sidebar").waitFor();
+});
+
+await test("Kanvas editor maksimal 760px", async () => {
+  const w = await editor.evaluate((el) => el.parentElement.parentElement.getBoundingClientRect().width);
+  assert(w <= 760, `lebar ${w}`);
+});
+
+if (SHOTS) {
+  await page.getByTestId("tab-citations").click();
+  await page.screenshot({ path: `${SHOTS}/desktop.png` });
+}
+
+await test("Galat API tampil jelas ke pengguna", async () => {
+  await page.unroute("**/api/ai");
+  await page.route("**/api/ai", (route) =>
+    route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "Kunci API belum diatur." }) }),
+  );
+  await page.getByTestId("tab-chat").click();
+  await page.getByTestId("chat-input").fill("Halo");
+  await page.getByTestId("chat-send").click();
+  await page.getByTestId("chat-error").getByText("Kunci API belum diatur.").waitFor();
+});
+
+await test("Tampilan HP: panel jadi laci, tanpa scroll horizontal", async () => {
+  const mobile = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true });
+  const p = await mobile.newPage();
+  await p.goto(BASE);
+  await p.getByTestId("editor").waitFor();
+  assert((await p.getByTestId("sidebar").count()) === 0, "sidebar tertutup di HP");
+  assert((await p.getByTestId("right-panel").count()) === 0, "panel tertutup di HP");
+  const overflow = await p.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+  assert(!overflow, "scroll horizontal");
+  await p.getByTestId("toggle-panel").click();
+  await p.getByTestId("right-panel").waitFor();
+  if (SHOTS) await p.screenshot({ path: `${SHOTS}/mobile.png` });
+  await mobile.close();
+});
+
+await test("Endpoint /api/ai asli memberi pesan jelas tanpa kunci API", async () => {
+  const res = await fetch(`${BASE}/api/ai`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ mode: "complete", text: "Halo dunia" }),
+  });
+  const j = await res.json();
+  assert(res.status === 500 && j.error.includes("ANTHROPIC_API_KEY"), JSON.stringify(j));
+});
+
+await test("Tidak ada error di konsol", async () => {
+  const real = consoleErrors.filter((e) => !e.includes("500") && !e.includes("Failed to load resource"));
+  assert(real.length === 0, real.join(" | "));
+});
+
+await browser.close();
+const passed = results.filter((r) => r[0]).length;
+console.log(`\n${passed}/${results.length} lolos`);
+process.exit(passed === results.length ? 0 : 1);

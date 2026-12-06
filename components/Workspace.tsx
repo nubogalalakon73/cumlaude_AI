@@ -1,0 +1,541 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { EditorContent, useEditor, type Editor } from "@tiptap/react";
+import StarterKit from "@tiptap/starter-kit";
+import Placeholder from "@tiptap/extension-placeholder";
+import { BookMarked, Loader2, MessagesSquare, PanelLeftOpen, PanelRightClose, PanelRightOpen } from "lucide-react";
+
+import { Sidebar } from "./Sidebar";
+import { SelectionToolbar } from "./SelectionToolbar";
+import { Bibliography } from "./Bibliography";
+import { CitationSearch } from "./CitationSearch";
+import { ChatPanel } from "./ChatPanel";
+import { GhostText, getGhost } from "@/lib/ghost-text";
+import { CitationMark, collectCitedIds } from "@/lib/citation-mark";
+import { inTextCitation } from "@/lib/citation";
+import { callAi } from "@/lib/ai-client";
+import { createDoc, loadDocs, saveDocs } from "@/lib/storage";
+import type { ChatMessage, CumlaudeDoc, Work } from "@/lib/types";
+
+const AUTOCOMPLETE_DELAY = 1200;
+const AUTOCOMPLETE_KEY = "cumlaude.autocomplete";
+
+type Tab = "citations" | "chat";
+
+function countWords(text: string) {
+  const m = text.trim().match(/\S+/g);
+  return m ? m.length : 0;
+}
+
+/** Bersihkan saran autocomplete: buang tanda kutip, batasi panjang, atur spasi depan. */
+function tidySuggestion(raw: string, before: string) {
+  let s = raw.replace(/^[\s"“”'‘’]+|["“”'‘’\s]+$/g, "");
+  s = s.replace(/\s+/g, " ");
+  const words = s.split(" ");
+  if (words.length > 30) s = words.slice(0, 30).join(" ");
+  if (!s) return "";
+  const last = before.slice(-1);
+  const needsSpace = last && !/\s/.test(last) && !/^[.,;:!?)\]]/.test(s);
+  return (needsSpace ? " " : "") + s;
+}
+
+/** Pasang ulang tanda sitasi pada teks "(Nama, Tahun)" yang muncul di rentang tertentu. */
+function remarkCitations(editor: Editor, from: number, to: number, sources: Record<string, Work>) {
+  const type = editor.schema.marks.citation;
+  const tr = editor.state.tr;
+  let changed = false;
+  const entries = Object.values(sources).map((w) => [w.id, inTextCitation(w)] as const);
+  editor.state.doc.nodesBetween(from, Math.min(to, editor.state.doc.content.size), (node, pos) => {
+    if (!node.isText || !node.text) return;
+    if (node.marks.some((m) => m.type === type)) return;
+    for (const [id, label] of entries) {
+      let idx = node.text.indexOf(label);
+      while (idx !== -1) {
+        tr.addMark(pos + idx, pos + idx + label.length, type.create({ workId: id }));
+        changed = true;
+        idx = node.text.indexOf(label, idx + label.length);
+      }
+    }
+  });
+  if (changed) editor.view.dispatch(tr);
+}
+
+export function Workspace() {
+  const [docs, setDocs] = useState<CumlaudeDoc[]>([]);
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const [ready, setReady] = useState(false);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [panelOpen, setPanelOpen] = useState(true);
+  const [tab, setTab] = useState<Tab>("citations");
+  const [autocomplete, setAutocomplete] = useState(true);
+  const [suggesting, setSuggesting] = useState(false);
+  const [words, setWords] = useState(0);
+  const [citedIds, setCitedIds] = useState<string[]>([]);
+  const [busy, setBusy] = useState<"paraphrase" | "expand" | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  const [seedQuery, setSeedQuery] = useState<{ text: string; nonce: number } | null>(null);
+  const [chats, setChats] = useState<Record<string, ChatMessage[]>>({});
+
+  const docsRef = useRef(docs);
+  docsRef.current = docs;
+  const activeRef = useRef(activeId);
+  activeRef.current = activeId;
+  const autocompleteRef = useRef(autocomplete);
+  autocompleteRef.current = autocomplete;
+  const lastSelection = useRef<{ from: number; to: number } | null>(null);
+  const loadingDoc = useRef(false);
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const suggestTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const suggestAbort = useRef<AbortController | null>(null);
+
+  const activeDoc = useMemo(() => docs.find((d) => d.id === activeId) ?? null, [docs, activeId]);
+
+  const showToast = useCallback((msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast((t) => (t === msg ? null : t)), 4500);
+  }, []);
+
+  const updateDoc = useCallback((id: string, patch: Partial<CumlaudeDoc>) => {
+    setDocs((prev) => {
+      const next = prev.map((d) => (d.id === id ? { ...d, ...patch, updatedAt: Date.now() } : d));
+      saveDocs(next);
+      return next;
+    });
+  }, []);
+
+  /* ---------- Autocomplete ---------- */
+
+  const cancelSuggestion = useCallback(() => {
+    if (suggestTimer.current) clearTimeout(suggestTimer.current);
+    suggestTimer.current = null;
+    suggestAbort.current?.abort();
+    suggestAbort.current = null;
+    setSuggesting(false);
+  }, []);
+
+  const requestSuggestion = useCallback(
+    async (editor: Editor) => {
+      const { state } = editor;
+      const { selection } = state;
+      if (!selection.empty || getGhost(state)) return;
+      const $pos = selection.$from;
+      if (!$pos.parent.isTextblock || $pos.pos !== $pos.end()) return;
+      if ($pos.parent.textContent.trim().length < 3) return;
+
+      const pos = $pos.pos;
+      const before = state.doc.textBetween(0, pos, "\n\n", " ").slice(-500);
+      const docAtRequest = state.doc;
+
+      const ctrl = new AbortController();
+      suggestAbort.current = ctrl;
+      setSuggesting(true);
+      try {
+        const raw = await callAi({ mode: "complete", text: before }, { signal: ctrl.signal });
+        if (ctrl.signal.aborted) return;
+        if (editor.isDestroyed || editor.state.doc !== docAtRequest || editor.state.selection.from !== pos) return;
+        const text = tidySuggestion(raw, before);
+        if (text) editor.commands.setGhost(text, pos);
+      } catch (e) {
+        if ((e as Error).name !== "AbortError") showToast((e as Error).message);
+      } finally {
+        if (suggestAbort.current === ctrl) {
+          suggestAbort.current = null;
+          setSuggesting(false);
+        }
+      }
+    },
+    [showToast],
+  );
+
+  /* ---------- Editor ---------- */
+
+  const editor = useEditor({
+    immediatelyRender: false,
+    extensions: [
+      StarterKit.configure({ heading: { levels: [2, 3] } }),
+      Placeholder.configure({
+        placeholder: ({ node }) =>
+          node.type.name === "heading" ? "Judul bagian" : "Mulai menulis… berhenti sejenak dan Cumlaude akan menawarkan lanjutannya.",
+      }),
+      GhostText,
+      CitationMark,
+    ],
+    editorProps: {
+      attributes: {
+        class: "cumlaude-prose",
+        "data-testid": "editor",
+        spellcheck: "true",
+      },
+    },
+    onUpdate: ({ editor: ed, transaction }) => {
+      const text = ed.getText();
+      setWords(countWords(text));
+      setCitedIds(collectCitedIds(ed.state.doc));
+      if (loadingDoc.current || !transaction.docChanged) return;
+
+      const id = activeRef.current;
+      if (id) {
+        if (saveTimer.current) clearTimeout(saveTimer.current);
+        saveTimer.current = setTimeout(() => updateDoc(id, { content: ed.getJSON() }), 300);
+      }
+
+      cancelSuggestion();
+      if (autocompleteRef.current && ed.isFocused) {
+        suggestTimer.current = setTimeout(() => void requestSuggestion(ed), AUTOCOMPLETE_DELAY);
+      }
+    },
+    onSelectionUpdate: ({ editor: ed }) => {
+      const { from, to } = ed.state.selection;
+      lastSelection.current = { from, to };
+    },
+  });
+
+  /* ---------- Muat dokumen ---------- */
+
+  useEffect(() => {
+    let loaded = loadDocs();
+    if (loaded.length === 0) {
+      loaded = [createDoc()];
+      saveDocs(loaded);
+    }
+    setDocs(loaded);
+    setActiveId([...loaded].sort((a, b) => b.updatedAt - a.updatedAt)[0].id);
+    const ac = window.localStorage.getItem(AUTOCOMPLETE_KEY);
+    if (ac !== null) setAutocomplete(ac === "on");
+    if (window.innerWidth < 1024) {
+      setSidebarOpen(false);
+      setPanelOpen(false);
+    }
+    setReady(true);
+  }, []);
+
+  // Ganti isi editor saat dokumen aktif berganti.
+  useEffect(() => {
+    if (!editor || !activeId) return;
+    const doc = docsRef.current.find((d) => d.id === activeId);
+    if (!doc) return;
+    cancelSuggestion();
+    loadingDoc.current = true;
+    editor.commands.setContent(doc.content ?? "", { emitUpdate: true });
+    editor.commands.clearGhost();
+    loadingDoc.current = false;
+    lastSelection.current = null;
+    setWords(countWords(editor.getText()));
+    setCitedIds(collectCitedIds(editor.state.doc));
+  }, [editor, activeId, cancelSuggestion]);
+
+  useEffect(() => {
+    if (!autocomplete) {
+      cancelSuggestion();
+      editor?.commands.clearGhost();
+    }
+    if (ready) window.localStorage.setItem(AUTOCOMPLETE_KEY, autocomplete ? "on" : "off");
+  }, [autocomplete, editor, cancelSuggestion, ready]);
+
+  // Simpan sisa perubahan sebelum tab ditutup.
+  useEffect(() => {
+    const flush = () => {
+      const id = activeRef.current;
+      if (editor && id && saveTimer.current) {
+        clearTimeout(saveTimer.current);
+        saveTimer.current = null;
+        const next = docsRef.current.map((d) => (d.id === id ? { ...d, content: editor.getJSON(), updatedAt: Date.now() } : d));
+        saveDocs(next);
+      }
+    };
+    window.addEventListener("beforeunload", flush);
+    return () => window.removeEventListener("beforeunload", flush);
+  }, [editor]);
+
+  /* ---------- Aksi dokumen ---------- */
+
+  const flushPendingSave = () => {
+    const id = activeRef.current;
+    if (editor && id && saveTimer.current) {
+      clearTimeout(saveTimer.current);
+      saveTimer.current = null;
+      updateDoc(id, { content: editor.getJSON() });
+    }
+  };
+
+  const handleCreate = () => {
+    flushPendingSave();
+    const doc = createDoc();
+    setDocs((prev) => {
+      const next = [doc, ...prev];
+      saveDocs(next);
+      return next;
+    });
+    setActiveId(doc.id);
+    setTimeout(() => document.querySelector<HTMLTextAreaElement>("[data-testid=doc-title]")?.focus(), 50);
+  };
+
+  const handleSelect = (id: string) => {
+    if (id === activeId) return;
+    flushPendingSave();
+    setActiveId(id);
+    if (window.innerWidth < 1024) setSidebarOpen(false);
+  };
+
+  const handleDelete = (id: string) => {
+    if (saveTimer.current && id === activeRef.current) {
+      clearTimeout(saveTimer.current);
+      saveTimer.current = null;
+    }
+    setDocs((prev) => {
+      let next = prev.filter((d) => d.id !== id);
+      if (next.length === 0) next = [createDoc()];
+      saveDocs(next);
+      if (id === activeRef.current) {
+        setActiveId([...next].sort((a, b) => b.updatedAt - a.updatedAt)[0].id);
+      }
+      return next;
+    });
+  };
+
+  /* ---------- Sitasi ---------- */
+
+  const insertCitation = (work: Work) => {
+    if (!editor || !activeDoc) return;
+    const label = inTextCitation(work);
+    const size = editor.state.doc.content.size;
+    const sel = lastSelection.current;
+    let pos = sel ? Math.min(sel.to, size) : size - 1;
+    if (pos < 1) pos = 1;
+    const $pos = editor.state.doc.resolve(pos);
+    if (!$pos.parent.isTextblock) pos = Math.max(1, size - 1);
+
+    const before = editor.state.doc.textBetween(Math.max(0, pos - 1), pos, "\n", " ");
+    const after = editor.state.doc.textBetween(pos, Math.min(size, pos + 1), "\n", " ");
+    const content: { type: "text"; text: string; marks?: { type: string; attrs: Record<string, string> }[] }[] = [];
+    if (before && !/\s/.test(before)) content.push({ type: "text", text: " " });
+    content.push({ type: "text", text: label, marks: [{ type: "citation", attrs: { workId: work.id } }] });
+    if (after && /[\p{L}\p{N}]/u.test(after)) content.push({ type: "text", text: " " });
+
+    editor.chain().focus().insertContentAt(pos, content).run();
+    updateDoc(activeDoc.id, { sources: { ...activeDoc.sources, [work.id]: work }, content: editor.getJSON() });
+    showToast(`Sitasi ${label} disisipkan.`);
+  };
+
+  const citeFromSelection = () => {
+    if (!editor) return;
+    const { from, to } = editor.state.selection;
+    const text = editor.state.doc.textBetween(from, to, " ");
+    lastSelection.current = { from: to, to };
+    editor.commands.setTextSelection(to);
+    setPanelOpen(true);
+    setTab("citations");
+    setSeedQuery({ text, nonce: Date.now() });
+  };
+
+  /* ---------- Parafrase / Perluas ---------- */
+
+  const runRewrite = async (mode: "paraphrase" | "expand") => {
+    if (!editor || busy || !activeDoc) return;
+    const { from, to } = editor.state.selection;
+    if (from === to) return;
+    const text = editor.state.doc.textBetween(from, to, "\n", " ");
+    const context = editor.state.doc.textBetween(0, from, "\n\n", " ");
+    const docAtStart = editor.state.doc;
+    setBusy(mode);
+    try {
+      const result = (await callAi({ mode, text, context })).trim();
+      if (!result) throw new Error("AI tidak memberi jawaban. Coba lagi.");
+      if (editor.state.doc !== docAtStart) {
+        showToast("Naskah berubah saat AI bekerja. Hasil tidak diterapkan.");
+        return;
+      }
+      const paragraphs = result.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean);
+      const sameBlock = editor.state.doc.resolve(from).sameParent(editor.state.doc.resolve(to));
+      if (paragraphs.length > 1 && !sameBlock) {
+        editor.chain().focus().insertContentAt({ from, to }, paragraphs.map((p) => ({ type: "paragraph", content: [{ type: "text", text: p }] }))).run();
+      } else {
+        editor.chain().focus().insertContentAt({ from, to }, { type: "text", text: paragraphs.join(" ") }).run();
+      }
+      const end = editor.state.selection.to;
+      remarkCitations(editor, from, end, activeDoc.sources);
+      showToast(mode === "paraphrase" ? "Teks berhasil diparafrasekan." : "Argumen berhasil diperluas.");
+    } catch (e) {
+      showToast((e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  /* ---------- Render ---------- */
+
+  const citedWorks = activeDoc ? citedIds.map((id) => activeDoc.sources[id]).filter((w): w is Work => Boolean(w)) : [];
+  const chatMessages = (activeId && chats[activeId]) || [];
+  const setChatMessages = (updater: (prev: ChatMessage[]) => ChatMessage[]) => {
+    const id = activeRef.current;
+    if (!id) return;
+    setChats((prev) => ({ ...prev, [id]: updater(prev[id] ?? []) }));
+  };
+  const getContext = () => {
+    const title = activeDoc?.title.trim();
+    return (title ? `# ${title}\n\n` : "") + (editor?.getText({ blockSeparator: "\n\n" }) ?? "");
+  };
+
+  if (!ready) {
+    return <div className="grid h-dvh place-items-center text-sm text-stone-400">Menyiapkan ruang kerja…</div>;
+  }
+
+  return (
+    <div className="flex h-dvh overflow-hidden bg-white text-stone-800">
+      {/* Sidebar kiri */}
+      {sidebarOpen && (
+        <>
+          <div className="fixed inset-0 z-30 bg-black/20 lg:hidden" onClick={() => setSidebarOpen(false)} />
+          <div className="fixed inset-y-0 left-0 z-40 lg:static lg:z-auto">
+            <Sidebar
+              docs={docs}
+              activeId={activeId}
+              onSelect={handleSelect}
+              onCreate={handleCreate}
+              onDelete={handleDelete}
+              onClose={() => setSidebarOpen(false)}
+            />
+          </div>
+        </>
+      )}
+
+      {/* Kanvas tengah */}
+      <main className="relative flex min-w-0 flex-1 flex-col">
+        <header className="flex h-12 shrink-0 items-center justify-between px-3">
+          <div>
+            {!sidebarOpen && (
+              <button
+                data-testid="open-sidebar"
+                onClick={() => setSidebarOpen(true)}
+                className="rounded-md p-2 text-stone-500 transition hover:bg-stone-100 hover:text-stone-800"
+                aria-label="Buka sidebar"
+                title="Buka sidebar"
+              >
+                <PanelLeftOpen size={18} />
+              </button>
+            )}
+          </div>
+          <button
+            data-testid="toggle-panel"
+            onClick={() => setPanelOpen((v) => !v)}
+            className="rounded-md p-2 text-stone-500 transition hover:bg-stone-100 hover:text-stone-800"
+            aria-label={panelOpen ? "Tutup panel riset" : "Buka panel riset"}
+            title={panelOpen ? "Tutup panel riset" : "Buka panel riset"}
+          >
+            {panelOpen ? <PanelRightClose size={18} /> : <PanelRightOpen size={18} />}
+          </button>
+        </header>
+
+        <div className="flex-1 overflow-y-auto" id="canvas-scroll">
+          <div className="mx-auto w-full max-w-[760px] px-6 pb-32 pt-6 sm:px-10">
+            {activeDoc && (
+              <textarea
+                data-testid="doc-title"
+                rows={1}
+                value={activeDoc.title}
+                placeholder="Judul naskah"
+                onChange={(e) => updateDoc(activeDoc.id, { title: e.target.value.replace(/\n/g, " ") })}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    editor?.commands.focus("start");
+                  }
+                }}
+                ref={(el) => {
+                  if (el) {
+                    el.style.height = "auto";
+                    el.style.height = `${el.scrollHeight}px`;
+                  }
+                }}
+                className="w-full resize-none overflow-hidden border-0 bg-transparent font-display text-[34px] font-semibold leading-tight tracking-tight text-ink outline-none placeholder:text-stone-300 sm:text-[40px]"
+              />
+            )}
+            <div className="mt-4">
+              {editor && <SelectionToolbar editor={editor} busy={busy} onParaphrase={() => void runRewrite("paraphrase")} onExpand={() => void runRewrite("expand")} onCite={citeFromSelection} />}
+              <EditorContent editor={editor} />
+            </div>
+            <Bibliography works={citedWorks} />
+          </div>
+        </div>
+
+        {/* Status bar */}
+        <footer className="flex h-10 shrink-0 items-center justify-between border-t border-stone-100 px-4 text-xs text-stone-500">
+          <div className="flex items-center gap-3">
+            <span data-testid="word-count">{words.toLocaleString("id-ID")} kata</span>
+            {suggesting && (
+              <span className="flex items-center gap-1.5 text-stone-400" data-testid="suggesting">
+                <Loader2 size={12} className="animate-spin" /> Cumlaude sedang menulis…
+              </span>
+            )}
+          </div>
+          <button
+            data-testid="autocomplete-toggle"
+            role="switch"
+            aria-checked={autocomplete}
+            onClick={() => setAutocomplete((v) => !v)}
+            className="flex items-center gap-2 rounded-md px-2 py-1 transition hover:bg-stone-100"
+          >
+            <span>
+              AI Autocomplete: <strong className={autocomplete ? "text-accent" : "text-stone-500"}>{autocomplete ? "ON" : "OFF"}</strong>
+            </span>
+            <span className={`relative h-4 w-7 rounded-full transition ${autocomplete ? "bg-accent" : "bg-stone-300"}`}>
+              <span className={`absolute top-0.5 h-3 w-3 rounded-full bg-white shadow transition-all ${autocomplete ? "left-3.5" : "left-0.5"}`} />
+            </span>
+          </button>
+        </footer>
+
+        {toast && (
+          <div
+            data-testid="toast"
+            role="status"
+            className="pointer-events-none absolute bottom-14 left-1/2 z-50 -translate-x-1/2 rounded-lg bg-ink px-4 py-2 text-[13px] text-white shadow-lg"
+          >
+            {toast}
+          </div>
+        )}
+      </main>
+
+      {/* Panel kanan */}
+      {panelOpen && (
+        <>
+          <div className="fixed inset-0 z-30 bg-black/20 lg:hidden" onClick={() => setPanelOpen(false)} />
+          <aside
+            data-testid="right-panel"
+            className="fixed inset-y-0 right-0 z-40 flex w-[340px] max-w-[92vw] shrink-0 flex-col border-l border-stone-200/80 bg-[#FAFAFA] lg:static lg:z-auto"
+          >
+            <div className="flex gap-1 border-b border-stone-200/80 p-2" role="tablist">
+              {(
+                [
+                  ["citations", "Sitasi Jurnal", BookMarked],
+                  ["chat", "Diskusi AI", MessagesSquare],
+                ] as const
+              ).map(([key, label, Icon]) => (
+                <button
+                  key={key}
+                  role="tab"
+                  data-testid={`tab-${key}`}
+                  aria-selected={tab === key}
+                  onClick={() => setTab(key)}
+                  className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg py-2 text-[13px] font-medium transition ${
+                    tab === key ? "bg-white text-ink shadow-[0_1px_2px_rgba(0,0,0,0.06)] ring-1 ring-stone-200" : "text-stone-500 hover:text-stone-800"
+                  }`}
+                >
+                  <Icon size={15} /> {label}
+                </button>
+              ))}
+            </div>
+            <div className="min-h-0 flex-1">
+              <div className={tab === "citations" ? "h-full" : "hidden"}>
+                <CitationSearch onInsert={insertCitation} citedIds={citedIds} seedQuery={seedQuery} />
+              </div>
+              <div className={tab === "chat" ? "h-full" : "hidden"}>
+                <ChatPanel key={activeId ?? "none"} messages={chatMessages} setMessages={setChatMessages} getContext={getContext} />
+              </div>
+            </div>
+          </aside>
+        </>
+      )}
+    </div>
+  );
+}

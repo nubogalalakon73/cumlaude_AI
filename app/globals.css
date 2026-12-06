@@ -1,0 +1,110 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ink: #1c2230;
+  --color-accent: #2f5d50;
+  --color-accent-soft: #e6efeb;
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, Cambria, "Times New Roman", serif;
+  --font-display: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+}
+
+html,
+body {
+  background: #ffffff;
+  color: #292524;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: rgba(47, 93, 80, 0.18);
+}
+
+/* ---------- Kanvas naskah ---------- */
+.cumlaude-prose {
+  font-family: var(--font-serif);
+  font-size: 18px;
+  line-height: 1.75;
+  color: #292524;
+  outline: none;
+  min-height: 50vh;
+}
+.cumlaude-prose p {
+  margin: 0 0 1em;
+}
+.cumlaude-prose h2 {
+  font-family: var(--font-display);
+  font-size: 1.45em;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  color: var(--color-ink);
+  margin: 1.6em 0 0.5em;
+}
+.cumlaude-prose h3 {
+  font-family: var(--font-display);
+  font-size: 1.2em;
+  font-weight: 600;
+  color: var(--color-ink);
+  margin: 1.4em 0 0.4em;
+}
+.cumlaude-prose > :first-child {
+  margin-top: 0;
+}
+.cumlaude-prose ul,
+.cumlaude-prose ol {
+  padding-left: 1.4em;
+  margin: 0 0 1em;
+}
+.cumlaude-prose ul {
+  list-style: disc;
+}
+.cumlaude-prose ol {
+  list-style: decimal;
+}
+.cumlaude-prose blockquote {
+  border-left: 3px solid #d6d3d1;
+  padding-left: 1em;
+  color: #57534e;
+  font-style: italic;
+}
+.cumlaude-prose strong {
+  font-weight: 650;
+}
+.cumlaude-prose p.is-editor-empty:first-child::before,
+.cumlaude-prose .is-empty::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+  color: #a8a29e;
+}
+
+/* Sitasi in-text: stabilo lembut */
+.cumlaude-prose .cite {
+  background: linear-gradient(transparent 55%, rgba(234, 179, 8, 0.28) 55%);
+  border-radius: 2px;
+  padding: 0 1px;
+  white-space: nowrap;
+}
+
+/* Ghost-text */
+.ghost-text {
+  color: #9ca3af;
+  pointer-events: none;
+  user-select: none;
+}
+.ghost-hint {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 5px;
+  border: 1px solid #e5e7eb;
+  border-radius: 4px;
+  font-family: var(--font-sans);
+  font-size: 10px;
+  line-height: 16px;
+  vertical-align: 2px;
+  color: #9ca3af;
+  background: #f9fafb;
+}

@@ -1,0 +1,27 @@
+import type { JSONContent } from "@tiptap/react";
+
+export interface Work {
+  id: string;
+  title: string;
+  authors: string[];
+  year: number | null;
+  venue: string | null;
+  doi: string | null;
+  abstract: string | null;
+}
+
+export interface CumlaudeDoc {
+  id: string;
+  title: string;
+  content: JSONContent | null;
+  /** Metadata karya yang pernah disitasi, dikunci dengan Work.id */
+  sources: Record<string, Work>;
+  updatedAt: number;
+}
+
+export type AiMode = "complete" | "paraphrase" | "expand" | "chat";
+
+export interface ChatMessage {
+  role: "user" | "assistant";
+  content: string;
+}
