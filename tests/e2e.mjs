@@ -66,6 +66,7 @@ await page.route("**/api/ai", async (route) => {
     paraphrase: "Kemampuan literasi digital menjadi bekal penting bagi mahasiswa (Wijaya, 2024).",
     expand: "Literasi digital tidak sekadar kemampuan teknis, melainkan juga kecakapan berpikir kritis terhadap informasi.",
     chat: "Berikut kerangka yang saya sarankan:\n1. Pendahuluan\n2. Tinjauan pustaka\n3. Metode",
+    outline: "# BAB I PENDAHULUAN\n## 1.1 Latar Belakang\n## 1.2 Rumusan Masalah\n# BAB II TINJAUAN PUSTAKA\n## 2.1 Literasi Digital",
   };
   await new Promise((r) => setTimeout(r, 150));
   await route.fulfill({ status: 200, contentType: "text/plain; charset=utf-8", body: replies[body.mode] });
@@ -476,6 +477,35 @@ if (SHOTS) {
   await page.getByTestId("tab-citations").click();
   await page.screenshot({ path: `${SHOTS}/desktop.png` });
 }
+
+await test("Dokumen baru: panel awal menyusun kerangka bab dengan AI", async () => {
+  if (!(await page.getByRole("button", { name: "Dokumen Baru" }).isVisible())) await page.getByTestId("open-sidebar").click();
+  await page.getByRole("button", { name: "Dokumen Baru" }).click();
+  const panel = page.getByTestId("start-panel");
+  await panel.waitFor();
+  assert(await page.getByTestId("make-outline").isDisabled(), "tombol mati sebelum topik diisi");
+  await page.getByTestId("start-topic").fill("literasi digital mahasiswa");
+  await panel.getByRole("radio", { name: "Artikel jurnal" }).click();
+  await page.getByTestId("make-outline").click();
+  await page.getByTestId("outline-preview").waitFor();
+  const call = aiCalls.findLast((c) => c.mode === "outline");
+  assert(call.text === "literasi digital mahasiswa" && call.context === "Artikel jurnal", JSON.stringify(call));
+  await page.getByTestId("use-outline").click();
+  await panel.waitFor({ state: "detached" });
+  assert((await page.getByTestId("doc-title").inputValue()) === "Literasi digital mahasiswa", "judul terisi");
+  const heads = await page.locator("[data-testid=editor] h2, [data-testid=editor] h3").allInnerTexts();
+  assert(heads.join("|") === "BAB I PENDAHULUAN|1.1 Latar Belakang|1.2 Rumusan Masalah|BAB II TINJAUAN PUSTAKA|2.1 Literasi Digital", heads.join("|"));
+  await page.keyboard.type("Perkembangan teknologi");
+  const firstP = await page.locator("[data-testid=editor] h3 + p").first().innerText();
+  assert(firstP.startsWith("Perkembangan teknologi"), `kursor di Latar Belakang: ${firstP}`);
+});
+
+await test("Dokumen baru: bisa mulai dari halaman kosong", async () => {
+  if (!(await page.getByRole("button", { name: "Dokumen Baru" }).isVisible())) await page.getByTestId("open-sidebar").click();
+  await page.getByRole("button", { name: "Dokumen Baru" }).click();
+  await page.getByTestId("start-blank").click();
+  await page.getByTestId("start-panel").waitFor({ state: "detached" });
+});
 
 await test("Galat API tampil jelas ke pengguna", async () => {
   await page.unroute("**/api/ai");

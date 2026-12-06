@@ -16,6 +16,8 @@ import { CitationNode, collectCitedIds, docText } from "@/lib/citation-node";
 import { inTextCitation } from "@/lib/citation";
 import { callAi } from "@/lib/ai-client";
 import { createDoc, loadDocs, saveDocs } from "@/lib/storage";
+import { outlineToDoc, type OutlineItem } from "@/lib/outline";
+import { StartPanel } from "./StartPanel";
 import type { ChatMessage, CumlaudeDoc, Work } from "@/lib/types";
 
 const AUTOCOMPLETE_DELAY = 1200;
@@ -77,6 +79,7 @@ export function Workspace() {
   const [toast, setToast] = useState<string | null>(null);
   const [seedQuery, setSeedQuery] = useState<{ text: string; nonce: number } | null>(null);
   const [chats, setChats] = useState<Record<string, ChatMessage[]>>({});
+  const [dismissedStart, setDismissedStart] = useState<Record<string, true>>({});
 
   const docsRef = useRef(docs);
   docsRef.current = docs;
@@ -295,6 +298,28 @@ export function Workspace() {
     });
   };
 
+  /* ---------- Panel awal: kerangka dari AI ---------- */
+
+  const applyOutline = (title: string, items: OutlineItem[]) => {
+    if (!editor || !activeId) return;
+    updateDoc(activeId, { title: title.charAt(0).toUpperCase() + title.slice(1) });
+    editor.commands.setContent(outlineToDoc(items), { emitUpdate: true });
+    // Kursor ke paragraf kosong pertama, siap menulis Latar Belakang.
+    let target = 1;
+    editor.state.doc.descendants((node, pos) => {
+      if (target === 1 && node.type.name === "paragraph" && node.content.size === 0) target = pos + 1;
+      return target === 1;
+    });
+    editor.chain().focus().setTextSelection(target).run();
+    setDismissedStart((d) => ({ ...d, [activeId]: true }));
+  };
+
+  const dismissStart = () => {
+    if (!activeId) return;
+    setDismissedStart((d) => ({ ...d, [activeId]: true }));
+    setTimeout(() => editor?.commands.focus("start"), 30);
+  };
+
   /* ---------- Sitasi ---------- */
 
   const insertCitation = (work: Work) => {
@@ -430,6 +455,9 @@ export function Workspace() {
 
         <div className="flex-1 overflow-y-auto" id="canvas-scroll">
           <div className="mx-auto w-full max-w-[760px] px-6 pb-32 pt-6 sm:px-10">
+            {activeDoc && !activeDoc.title && words === 0 && !dismissedStart[activeDoc.id] && (
+              <StartPanel key={activeDoc.id} onUse={applyOutline} onBlank={dismissStart} />
+            )}
             {activeDoc && (
               <textarea
                 data-testid="doc-title"

@@ -10,7 +10,7 @@ const IDENTITY =
   "Anda adalah Cumlaude AI, asisten penulisan akademik yang membantu mahasiswa dan peneliti menulis dengan jernih, runtut, dan jujur secara ilmiah. " +
   "Ikuti bahasa yang dipakai penulis (Indonesia atau Inggris). Jangan pernah mengarang data, kutipan, atau referensi.";
 
-const PROMPTS: Record<Exclude<AiMode, "chat">, string> = {
+const PROMPTS: Record<Exclude<AiMode, "chat" | "outline">, string> = {
   complete:
     IDENTITY +
     "\n\nTugas: lanjutkan teks penulis tepat dari titik terakhirnya. Tulis 15–25 kata saja, satu lanjutan kalimat yang alami, dengan gaya dan nada yang sama. " +
@@ -25,6 +25,15 @@ const PROMPTS: Record<Exclude<AiMode, "chat">, string> = {
     "\n\nTugas: perluas argumen dalam teks yang diberikan menjadi satu paragraf akademik yang lebih kuat: tambahkan penalaran, contoh, atau implikasi yang logis. " +
     "Pertahankan sitasi in-text yang sudah ada. Jangan menambahkan sitasi atau data baru yang tidak ada sumbernya. Keluarkan hanya paragrafnya, tanpa pengantar.",
 };
+
+const OUTLINE_PROMPT =
+  IDENTITY +
+  "\n\nTugas: susun kerangka naskah akademik berdasarkan topik dan jenis naskah dari penulis. " +
+  "Ikuti struktur yang lazim di perguruan tinggi Indonesia untuk jenis naskah itu (misalnya skripsi: BAB I Pendahuluan sampai BAB V Penutup). " +
+  "Format keluaran WAJIB, satu entri per baris, tanpa teks lain:\n" +
+  "# Judul bab (contoh: # BAB I PENDAHULUAN)\n" +
+  "## Judul subbab bernomor (contoh: ## 1.1 Latar Belakang)\n" +
+  "Sesuaikan judul subbab dengan topik, tetapi jangan menulis isi paragraf, data, atau referensi. Maksimal 6 bab dan 6 subbab per bab.";
 
 const CHAT_PROMPT =
   IDENTITY +
@@ -51,7 +60,7 @@ export async function POST(req: Request) {
   }
 
   const mode = body.mode;
-  if (!mode || !["complete", "paraphrase", "expand", "chat"].includes(mode)) {
+  if (!mode || !["complete", "paraphrase", "expand", "chat", "outline"].includes(mode)) {
     return jsonError(400, "Mode AI tidak dikenal.");
   }
 
@@ -82,6 +91,14 @@ export async function POST(req: Request) {
         : "\n\nPenulis belum menulis apa pun di naskah aktif.");
     messages = history.map((m) => ({ role: m.role, content: m.content }));
     maxTokens = 8000;
+  } else if (mode === "outline") {
+    const topic = (body.text ?? "").trim().slice(0, 500);
+    if (!topic) return jsonError(400, "Topik naskah kosong.");
+    const kind = (body.context ?? "Skripsi").slice(0, 60);
+    system = OUTLINE_PROMPT;
+    messages = [{ role: "user", content: `Jenis naskah: ${kind}\nTopik: <topik>${topic}</topik>` }];
+    maxTokens = 2048;
+    effort = "low";
   } else {
     const text = (body.text ?? "").trim();
     if (!text) return jsonError(400, "Teks kosong.");

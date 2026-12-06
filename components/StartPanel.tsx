@@ -1,0 +1,162 @@
+"use client";
+
+import { useRef, useState } from "react";
+import { FileText, Loader2, RotateCcw, Sparkles, X } from "lucide-react";
+import { callAi } from "@/lib/ai-client";
+import { parseOutline, type OutlineItem } from "@/lib/outline";
+
+const KINDS = ["Skripsi", "Tesis", "Artikel jurnal", "Makalah", "Esai"] as const;
+const STYLES = [
+  { id: "apa", label: "APA 7", ready: true },
+  { id: "mla", label: "MLA", ready: false },
+  { id: "ieee", label: "IEEE", ready: false },
+  { id: "harvard", label: "Harvard", ready: false },
+];
+
+interface Props {
+  onUse: (title: string, items: OutlineItem[]) => void;
+  onBlank: () => void;
+}
+
+/** Panel awal dokumen baru: topik, jenis naskah, gaya sitasi, lalu kerangka dari AI. */
+export function StartPanel({ onUse, onBlank }: Props) {
+  const [topic, setTopic] = useState("");
+  const [kind, setKind] = useState<(typeof KINDS)[number]>("Skripsi");
+  const [items, setItems] = useState<OutlineItem[] | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const abort = useRef<AbortController | null>(null);
+
+  const generate = async () => {
+    if (!topic.trim() || loading) return;
+    abort.current?.abort();
+    const ctrl = new AbortController();
+    abort.current = ctrl;
+    setLoading(true);
+    setError(null);
+    setItems([]);
+    try {
+      const full = await callAi(
+        { mode: "outline", text: topic.trim(), context: kind },
+        { signal: ctrl.signal, onChunk: (t) => setItems(parseOutline(t)) },
+      );
+      const parsed = parseOutline(full);
+      if (parsed.length === 0) throw new Error("Kerangka tidak terbaca. Coba buat ulang.");
+      setItems(parsed);
+    } catch (e) {
+      if (ctrl.signal.aborted) return;
+      setError(e instanceof Error ? e.message : "Gagal membuat kerangka.");
+      setItems(null);
+    } finally {
+      if (!ctrl.signal.aborted) setLoading(false);
+    }
+  };
+
+  return (
+    <section data-testid="start-panel" className="mb-8 rounded-xl border border-secondary bg-white p-5 shadow-[0_1px_2px_rgba(7,9,10,0.04),0_14px_34px_-22px_rgba(17,98,172,0.45)] sm:p-7">
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h2 className="font-display text-[22px] font-bold tracking-tight text-ink">Mau menulis tentang apa?</h2>
+          <p className="mt-1 text-[14px] text-slate-500">Tulis topik Anda. Cumlaude menyusun kerangka bab, Anda yang mengisi isinya.</p>
+        </div>
+        <button onClick={onBlank} aria-label="Tutup panel awal" className="rounded-md p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700">
+          <X size={18} />
+        </button>
+      </div>
+
+      <label className="mt-5 block text-[13px] font-semibold text-slate-600" htmlFor="start-topic">Topik atau judul sementara</label>
+      <textarea
+        id="start-topic"
+        data-testid="start-topic"
+        rows={2}
+        value={topic}
+        onChange={(e) => setTopic(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && !e.shiftKey) {
+            e.preventDefault();
+            void generate();
+          }
+        }}
+        placeholder="Contoh: Pengaruh literasi digital terhadap kualitas penulisan ilmiah mahasiswa"
+        className="mt-1.5 w-full resize-none rounded-lg border border-secondary bg-paper px-3.5 py-2.5 text-[15px] text-ink outline-none transition placeholder:text-slate-400 focus:border-primary focus:ring-2 focus:ring-primary/15"
+      />
+
+      <div className="mt-4 grid gap-4 sm:grid-cols-2">
+        <div>
+          <div className="text-[13px] font-semibold text-slate-600">Jenis naskah</div>
+          <div className="mt-1.5 flex flex-wrap gap-1.5" role="radiogroup" aria-label="Jenis naskah">
+            {KINDS.map((k) => (
+              <button
+                key={k}
+                role="radio"
+                aria-checked={kind === k}
+                onClick={() => setKind(k)}
+                className={`rounded-full border px-3 py-1 text-[13px] font-medium transition ${kind === k ? "border-primary bg-primary text-white" : "border-secondary text-slate-600 hover:border-primary hover:text-primary"}`}
+              >
+                {k}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div>
+          <div className="text-[13px] font-semibold text-slate-600">Gaya sitasi</div>
+          <div className="mt-1.5 flex flex-wrap gap-1.5">
+            {STYLES.map((s) => (
+              <span
+                key={s.id}
+                title={s.ready ? undefined : "Segera hadir"}
+                className={`rounded-full border px-3 py-1 text-[13px] font-medium ${s.ready ? "border-primary bg-accent-soft text-primary" : "border-dashed border-secondary text-slate-400"}`}
+              >
+                {s.label}
+                {!s.ready && <span className="ml-1 text-[11px]">segera</span>}
+              </span>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {items && items.length > 0 && (
+        <div data-testid="outline-preview" className="mt-5 max-h-72 overflow-y-auto rounded-lg border border-secondary bg-mist/60 p-4">
+          <ol className="space-y-1">
+            {items.map((it, i) => (
+              <li key={i} className={it.level === 2 ? "pt-1.5 font-display text-[15px] font-bold text-ink first:pt-0" : "pl-4 text-[14px] text-slate-600"}>
+                {it.text}
+              </li>
+            ))}
+          </ol>
+        </div>
+      )}
+      {error && <p className="mt-4 rounded-lg bg-red-50 px-3 py-2 text-[13px] text-red-700">{error}</p>}
+
+      <div className="mt-5 flex flex-wrap items-center gap-2">
+        {items && items.length > 0 && !loading ? (
+          <>
+            <button
+              data-testid="use-outline"
+              onClick={() => onUse(topic.trim(), items)}
+              className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-[14px] font-semibold text-white transition hover:bg-primary-dark"
+            >
+              <FileText size={16} /> Pakai kerangka ini
+            </button>
+            <button onClick={() => void generate()} className="inline-flex items-center gap-1.5 rounded-lg border border-secondary px-3.5 py-2.5 text-[14px] font-semibold text-slate-700 transition hover:border-primary hover:text-primary">
+              <RotateCcw size={14} /> Buat ulang
+            </button>
+          </>
+        ) : (
+          <button
+            data-testid="make-outline"
+            onClick={() => void generate()}
+            disabled={!topic.trim() || loading}
+            className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-[14px] font-semibold text-white transition hover:bg-primary-dark disabled:cursor-not-allowed disabled:bg-highlight"
+          >
+            {loading ? <Loader2 size={16} className="animate-spin" /> : <Sparkles size={16} />}
+            {loading ? "Menyusun kerangka…" : "Buat kerangka dengan AI"}
+          </button>
+        )}
+        <button data-testid="start-blank" onClick={onBlank} className="px-2 py-2.5 text-[14px] font-medium text-slate-500 underline-offset-4 hover:text-primary hover:underline">
+          Mulai dari halaman kosong
+        </button>
+      </div>
+    </section>
+  );
+}

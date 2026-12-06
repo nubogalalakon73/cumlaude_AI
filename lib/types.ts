@@ -19,7 +19,7 @@ export interface CumlaudeDoc {
   updatedAt: number;
 }
 
-export type AiMode = "complete" | "paraphrase" | "expand" | "chat";
+export type AiMode = "complete" | "paraphrase" | "expand" | "chat" | "outline";
 
 export interface ChatMessage {
   role: "user" | "assistant";
