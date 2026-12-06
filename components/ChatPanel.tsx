@@ -66,8 +66,8 @@ export function ChatPanel({ messages, setMessages, getContext }: Props) {
             <span className="mx-auto grid h-11 w-11 place-items-center rounded-full bg-accent-soft text-accent">
               <MessageSquareText size={19} />
             </span>
-            <p className="mt-3 text-sm font-medium text-stone-700">Diskusikan naskah Anda</p>
-            <p className="mx-auto mt-1 max-w-[250px] text-xs leading-relaxed text-stone-500">
+            <p className="mt-3 text-sm font-medium text-slate-700">Diskusikan naskah Anda</p>
+            <p className="mx-auto mt-1 max-w-[250px] text-xs leading-relaxed text-slate-500">
               Cumlaude membaca naskah yang sedang dibuka, jadi Anda bisa langsung bertanya.
             </p>
             <div className="mt-4 flex flex-col gap-2">
@@ -76,7 +76,7 @@ export function ChatPanel({ messages, setMessages, getContext }: Props) {
                   key={s}
                   data-testid="chat-suggestion"
                   onClick={() => void send(s)}
-                  className="rounded-lg border border-stone-200 bg-white px-3 py-2 text-left text-[13px] text-stone-700 transition hover:border-accent/40 hover:bg-accent-soft/40"
+                  className="rounded-lg border border-secondary/70 bg-white px-3 py-2 text-left text-[13px] text-slate-700 transition hover:border-accent/40 hover:bg-accent-soft/40"
                 >
                   {s}
                 </button>
@@ -92,11 +92,11 @@ export function ChatPanel({ messages, setMessages, getContext }: Props) {
                   className={
                     m.role === "user"
                       ? "max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-md bg-ink px-3.5 py-2 text-[13.5px] leading-relaxed text-white"
-                      : "whitespace-pre-wrap text-[13.5px] leading-relaxed text-stone-700"
+                      : "whitespace-pre-wrap text-[13.5px] leading-relaxed text-slate-700"
                   }
                 >
                   {m.content || (
-                    <span className="inline-flex items-center gap-2 text-stone-400">
+                    <span className="inline-flex items-center gap-2 text-slate-400">
                       <Loader2 size={13} className="animate-spin" /> Cumlaude sedang berpikir…
                     </span>
                   )}
@@ -109,13 +109,13 @@ export function ChatPanel({ messages, setMessages, getContext }: Props) {
         <div ref={bottomRef} />
       </div>
       <form
-        className="border-t border-stone-200 p-3"
+        className="border-t border-secondary/70 p-3"
         onSubmit={(e) => {
           e.preventDefault();
           void send(input);
         }}
       >
-        <div className="flex items-end gap-2 rounded-xl border border-stone-200 bg-white p-1.5 focus-within:border-accent/50 focus-within:ring-4 focus-within:ring-accent/10">
+        <div className="flex items-end gap-2 rounded-xl border border-secondary/70 bg-white p-1.5 focus-within:border-accent/50 focus-within:ring-4 focus-within:ring-accent/10">
           <textarea
             data-testid="chat-input"
             value={input}
@@ -128,13 +128,13 @@ export function ChatPanel({ messages, setMessages, getContext }: Props) {
             }}
             rows={1}
             placeholder="Tanya tentang naskah Anda…"
-            className="max-h-32 min-h-[36px] flex-1 resize-none bg-transparent px-2 py-2 text-sm text-stone-800 outline-none placeholder:text-stone-400"
+            className="max-h-32 min-h-[36px] flex-1 resize-none bg-transparent px-2 py-2 text-sm text-slate-800 outline-none placeholder:text-slate-400"
           />
           {busy ? (
             <button
               type="button"
               onClick={() => abortRef.current?.abort()}
-              className="grid h-9 w-9 place-items-center rounded-lg bg-stone-200 text-stone-700"
+              className="grid h-9 w-9 place-items-center rounded-lg bg-slate-200 text-slate-700"
               aria-label="Hentikan"
             >
               <Square size={13} />

@@ -37,7 +37,7 @@ function Btn({
       title={label}
       aria-label={label}
       className={`flex h-8 items-center gap-1.5 rounded-md px-2 text-[13px] font-medium transition disabled:opacity-50 ${
-        active ? "bg-white/15 text-white" : "text-stone-200 hover:bg-white/10 hover:text-white"
+        active ? "bg-white/15 text-white" : "text-slate-200 hover:bg-white/10 hover:text-white"
       }`}
     >
       {children}

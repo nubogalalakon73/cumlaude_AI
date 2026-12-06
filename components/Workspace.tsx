@@ -379,11 +379,11 @@ export function Workspace() {
   };
 
   if (!ready) {
-    return <div className="grid h-dvh place-items-center text-sm text-stone-400">Menyiapkan ruang kerja…</div>;
+    return <div className="grid h-dvh place-items-center text-sm text-slate-400">Menyiapkan ruang kerja…</div>;
   }
 
   return (
-    <div className="flex h-dvh overflow-hidden bg-white text-stone-800">
+    <div className="flex h-dvh overflow-hidden bg-paper text-ink">
       {/* Sidebar kiri */}
       {sidebarOpen && (
         <>
@@ -409,7 +409,7 @@ export function Workspace() {
               <button
                 data-testid="open-sidebar"
                 onClick={() => setSidebarOpen(true)}
-                className="rounded-md p-2 text-stone-500 transition hover:bg-stone-100 hover:text-stone-800"
+                className="rounded-md p-2 text-slate-500 transition hover:bg-slate-100 hover:text-slate-800"
                 aria-label="Buka sidebar"
                 title="Buka sidebar"
               >
@@ -420,7 +420,7 @@ export function Workspace() {
           <button
             data-testid="toggle-panel"
             onClick={() => setPanelOpen((v) => !v)}
-            className="rounded-md p-2 text-stone-500 transition hover:bg-stone-100 hover:text-stone-800"
+            className="rounded-md p-2 text-slate-500 transition hover:bg-slate-100 hover:text-slate-800"
             aria-label={panelOpen ? "Tutup panel riset" : "Buka panel riset"}
             title={panelOpen ? "Tutup panel riset" : "Buka panel riset"}
           >
@@ -449,7 +449,7 @@ export function Workspace() {
                     el.style.height = `${el.scrollHeight}px`;
                   }
                 }}
-                className="w-full resize-none overflow-hidden border-0 bg-transparent font-display text-[34px] font-semibold leading-tight tracking-tight text-ink outline-none placeholder:text-stone-300 sm:text-[40px]"
+                className="w-full resize-none overflow-hidden border-0 bg-transparent font-display text-[34px] font-semibold leading-tight tracking-tight text-ink outline-none placeholder:text-slate-300 sm:text-[40px]"
               />
             )}
             <div className="mt-4">
@@ -461,11 +461,11 @@ export function Workspace() {
         </div>
 
         {/* Status bar */}
-        <footer className="flex h-10 shrink-0 items-center justify-between border-t border-stone-100 px-4 text-xs text-stone-500">
+        <footer className="flex h-10 shrink-0 items-center justify-between border-t border-slate-100 px-4 text-xs text-slate-500">
           <div className="flex items-center gap-3">
             <span data-testid="word-count">{words.toLocaleString("id-ID")} kata</span>
             {suggesting && (
-              <span className="flex items-center gap-1.5 text-stone-400" data-testid="suggesting">
+              <span className="flex items-center gap-1.5 text-slate-400" data-testid="suggesting">
                 <Loader2 size={12} className="animate-spin" /> Cumlaude sedang menulis…
               </span>
             )}
@@ -475,12 +475,12 @@ export function Workspace() {
             role="switch"
             aria-checked={autocomplete}
             onClick={() => setAutocomplete((v) => !v)}
-            className="flex items-center gap-2 rounded-md px-2 py-1 transition hover:bg-stone-100"
+            className="flex items-center gap-2 rounded-md px-2 py-1 transition hover:bg-slate-100"
           >
             <span>
-              AI Autocomplete: <strong className={autocomplete ? "text-accent" : "text-stone-500"}>{autocomplete ? "ON" : "OFF"}</strong>
+              AI Autocomplete: <strong className={autocomplete ? "text-accent" : "text-slate-500"}>{autocomplete ? "ON" : "OFF"}</strong>
             </span>
-            <span className={`relative h-4 w-7 rounded-full transition ${autocomplete ? "bg-accent" : "bg-stone-300"}`}>
+            <span className={`relative h-4 w-7 rounded-full transition ${autocomplete ? "bg-accent" : "bg-slate-300"}`}>
               <span className={`absolute top-0.5 h-3 w-3 rounded-full bg-white shadow transition-all ${autocomplete ? "left-3.5" : "left-0.5"}`} />
             </span>
           </button>
@@ -503,9 +503,9 @@ export function Workspace() {
           <div className="fixed inset-0 z-30 bg-black/20 lg:hidden" onClick={() => setPanelOpen(false)} />
           <aside
             data-testid="right-panel"
-            className="fixed inset-y-0 right-0 z-40 flex w-[340px] max-w-[92vw] shrink-0 flex-col border-l border-stone-200/80 bg-[#FAFAFA] lg:static lg:z-auto"
+            className="fixed inset-y-0 right-0 z-40 flex w-[340px] max-w-[92vw] shrink-0 flex-col border-l border-secondary/70 bg-mist lg:static lg:z-auto"
           >
-            <div className="flex gap-1 border-b border-stone-200/80 p-2" role="tablist">
+            <div className="flex gap-1 border-b border-secondary/70 p-2" role="tablist">
               {(
                 [
                   ["citations", "Sitasi Jurnal", BookMarked],
@@ -519,7 +519,7 @@ export function Workspace() {
                   aria-selected={tab === key}
                   onClick={() => setTab(key)}
                   className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg py-2 text-[13px] font-medium transition ${
-                    tab === key ? "bg-white text-ink shadow-[0_1px_2px_rgba(0,0,0,0.06)] ring-1 ring-stone-200" : "text-stone-500 hover:text-stone-800"
+                    tab === key ? "bg-white text-ink shadow-[0_1px_2px_rgba(0,0,0,0.06)] ring-1 ring-secondary/70" : "text-slate-500 hover:text-slate-800"
                   }`}
                 >
                   <Icon size={15} /> {label}

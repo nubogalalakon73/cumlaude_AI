@@ -15,7 +15,7 @@ npm install
 cp .env.example .env.local   # lalu isi ANTHROPIC_API_KEY
 npm run dev                  # http://localhost:3000
 ```
-Semua panggilan AI lewat `app/api/ai/route.ts` (model default `claude-opus-5-5`, dengan cadangan otomatis di sisi server kalau permintaan ditolak). Untuk autocomplete yang lebih gesit, isi `CUMLAUDE_MODEL=claude-haiku-5-5` di `.env.local`.
+Rute: `/` landing page, `/workspace` ruang kerja editor. Semua panggilan AI lewat `app/api/ai/route.ts` (model default `claude-opus-5-5`, dengan cadangan otomatis di sisi server kalau permintaan ditolak). Untuk autocomplete yang lebih gesit, isi `CUMLAUDE_MODEL=claude-haiku-5-5` di `.env.local`.
 
 ## Uji end-to-end
 Tes Playwright memalsukan balasan AI dan OpenAlex, jadi tidak butuh kunci API.

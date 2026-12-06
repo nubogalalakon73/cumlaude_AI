@@ -58,22 +58,22 @@ export function CitationSearch({ onInsert, citedIds, seedQuery }: Props) {
         }}
       >
         <label className="relative block">
-          <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-stone-400" />
+          <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
           <input
             ref={inputRef}
             data-testid="citation-search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Cari artikel ilmiah…"
-            className="w-full rounded-lg border border-stone-200 bg-white py-2.5 pl-9 pr-3 text-sm text-stone-800 outline-none transition placeholder:text-stone-400 focus:border-accent/50 focus:ring-4 focus:ring-accent/10"
+            className="w-full rounded-lg border border-secondary/70 bg-white py-2.5 pl-9 pr-3 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-accent/50 focus:ring-4 focus:ring-accent/10"
           />
         </label>
-        <p className="mt-2 text-[11px] text-stone-400">Sumber: OpenAlex, lebih dari 250 juta karya ilmiah terbuka.</p>
+        <p className="mt-2 text-[11px] text-slate-400">Sumber: OpenAlex, lebih dari 250 juta karya ilmiah terbuka.</p>
       </form>
 
       <div className="mt-3 flex-1 overflow-y-auto px-4 pb-4" data-testid="citation-results">
         {loading && (
-          <div className="flex items-center gap-2 py-8 text-sm text-stone-500">
+          <div className="flex items-center gap-2 py-8 text-sm text-slate-500">
             <Loader2 size={15} className="animate-spin" /> Mencari di OpenAlex…
           </div>
         )}
@@ -83,34 +83,34 @@ export function CitationSearch({ onInsert, citedIds, seedQuery }: Props) {
             <span className="mx-auto grid h-11 w-11 place-items-center rounded-full bg-accent-soft text-accent">
               <BookOpen size={19} />
             </span>
-            <p className="mt-3 text-sm font-medium text-stone-700">Temukan rujukan yang kredibel</p>
-            <p className="mx-auto mt-1 max-w-[240px] text-xs leading-relaxed text-stone-500">
+            <p className="mt-3 text-sm font-medium text-slate-700">Temukan rujukan yang kredibel</p>
+            <p className="mx-auto mt-1 max-w-[240px] text-xs leading-relaxed text-slate-500">
               Ketik topik atau kata kunci. Sitasi masuk di posisi kursor, daftar pustaka tersusun sendiri.
             </p>
           </div>
         )}
         {!loading && results && results.length === 0 && (
-          <p className="py-8 text-center text-sm text-stone-500">Tidak ada hasil. Coba kata kunci lain.</p>
+          <p className="py-8 text-center text-sm text-slate-500">Tidak ada hasil. Coba kata kunci lain.</p>
         )}
         {!loading && results && results.length > 0 && (
           <ul className="space-y-2.5">
             {results.map((w) => {
               const cited = citedIds.includes(w.id);
               return (
-                <li key={w.id} data-testid="citation-card" className="rounded-xl border border-stone-200 bg-white p-3.5 transition hover:border-stone-300 hover:shadow-sm">
-                  <h3 className="text-[13.5px] font-semibold leading-snug text-stone-800">{w.title}</h3>
-                  <p className="mt-1 text-xs text-stone-500">
+                <li key={w.id} data-testid="citation-card" className="rounded-xl border border-secondary/70 bg-white p-3.5 transition hover:border-slate-300 hover:shadow-sm">
+                  <h3 className="text-[13.5px] font-semibold leading-snug text-slate-800">{w.title}</h3>
+                  <p className="mt-1 text-xs text-slate-500">
                     {w.authors[0] ?? "Penulis tidak diketahui"}
                     {w.authors.length > 1 && " dkk."} · {w.year ?? "t.t."}
-                    {w.venue && <span className="text-stone-400"> · {w.venue}</span>}
+                    {w.venue && <span className="text-slate-400"> · {w.venue}</span>}
                   </p>
-                  {w.abstract && <p className="mt-2 line-clamp-3 text-xs leading-relaxed text-stone-600">{w.abstract}</p>}
+                  {w.abstract && <p className="mt-2 line-clamp-3 text-xs leading-relaxed text-slate-600">{w.abstract}</p>}
                   <div className="mt-3 flex items-center justify-between gap-2">
-                    <code className="truncate rounded bg-stone-100 px-1.5 py-0.5 text-[11px] text-stone-500">{inTextCitation(w)}</code>
+                    <code className="truncate rounded bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-500">{inTextCitation(w)}</code>
                     <button
                       data-testid="insert-citation"
                       onClick={() => onInsert(w)}
-                      className="flex shrink-0 items-center gap-1 rounded-md bg-accent px-2.5 py-1.5 text-xs font-medium text-white transition hover:bg-accent/90 active:scale-[0.98]"
+                      className="flex shrink-0 items-center gap-1 rounded-md bg-accent px-2.5 py-1.5 text-xs font-medium text-white transition hover:bg-primary-dark active:scale-[0.98]"
                     >
                       {cited ? <Check size={13} /> : <Plus size={13} />} Sisipkan Sitasi
                     </button>

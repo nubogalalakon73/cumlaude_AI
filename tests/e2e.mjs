@@ -77,7 +77,98 @@ await page.route("https://api.openalex.org/**", (route) =>
 const editor = page.getByTestId("editor");
 
 console.log("Cumlaude AI — uji end-to-end");
+
+/* ---------- Landing page ---------- */
+function luminance(rgb) {
+  const [r, g, b] = rgb.match(/\d+/g).slice(0, 3).map(Number).map((v) => {
+    v /= 255;
+    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+function contrast(a, b) {
+  const [l1, l2] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (l1 + 0.05) / (l2 + 0.05);
+}
+
 await page.goto(BASE);
+
+await test("Landing: semua bagian tampil tanpa layar loading", async () => {
+  assert(!(await page.getByText("Menyiapkan ruang kerja").count()), "layar loading tidak boleh ada");
+  for (const id of ["navbar", "hero", "hero-mockup", "trust", "features", "how", "testimonials", "pricing", "faq", "footer"]) {
+    assert(await page.getByTestId(id).isVisible(), `${id} tidak terlihat`);
+  }
+  assert((await page.getByTestId("feature").count()) === 4, "empat fitur");
+  const html = await (await fetch(BASE)).text();
+  assert(html.includes("Tulis karya ilmiah lebih cepat"), "headline tidak dirender di server");
+});
+
+await test("Landing: semua CTA mengarah ke /workspace", async () => {
+  const hrefs = await page.locator("[data-testid^=cta]").evaluateAll((els) => els.map((e) => e.getAttribute("href")));
+  assert(hrefs.length >= 5, `jumlah CTA ${hrefs.length}`);
+  assert(hrefs.every((h) => h === "/workspace"), hrefs.join(","));
+});
+
+await test("Landing: navbar sticky dan menu menuju bagian yang benar", async () => {
+  for (const id of ["fitur", "cara-kerja", "harga", "faq"]) {
+    assert((await page.locator(`#${id}`).count()) === 1, `#${id}`);
+  }
+  await page.locator("nav").getByRole("link", { name: "Harga" }).click();
+  await page.waitForTimeout(800);
+  const top = await page.getByTestId("navbar").boundingBox();
+  assert(top.y === 0, "navbar harus menempel di atas");
+});
+
+await test("Landing: FAQ accordion buka-tutup", async () => {
+  const item = page.locator(".faq-item").nth(2);
+  assert(!(await item.evaluate((d) => d.open)), "awalnya tertutup");
+  await item.locator("summary").click();
+  assert(await item.evaluate((d) => d.open), "harus terbuka");
+});
+
+await test("Landing: kontras warna memenuhi WCAG AA", async () => {
+  const pairs = await page.evaluate(() => {
+    const cv = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+    const toRgb = (c) => {
+      cv.clearRect(0, 0, 1, 1);
+      cv.fillStyle = c;
+      cv.fillRect(0, 0, 1, 1);
+      const [r, g, b] = cv.getImageData(0, 0, 1, 1).data;
+      return `rgb(${r}, ${g}, ${b})`;
+    };
+    const css = (sel, prop) => toRgb(getComputedStyle(document.querySelector(sel))[prop]);
+    return {
+      headline: [css("h1", "color"), toRgb(getComputedStyle(document.body).backgroundColor)],
+      cta: [css("[data-testid=cta-hero]", "color"), css("[data-testid=cta-hero]", "backgroundColor")],
+      sub: [css("[data-testid=hero] h1 + p", "color"), toRgb(getComputedStyle(document.body).backgroundColor)],
+      features: [css("[data-testid=feature] p", "color"), toRgb(getComputedStyle(document.body).backgroundColor)],
+    };
+  });
+  for (const [name, [fg, bg]] of Object.entries(pairs)) {
+    const c = contrast(fg, bg);
+    assert(c >= 4.5, `${name} kontras ${c.toFixed(2)} (${fg} di ${bg})`);
+  }
+  const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  assert(bg === "rgb(252, 252, 253)", `latar ${bg}`);
+  const primary = await page.getByTestId("cta-hero").evaluate((e) => getComputedStyle(e).backgroundColor);
+  assert(primary === "rgb(17, 98, 172)", `primary ${primary}`);
+});
+
+if (SHOTS) {
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: `${SHOTS}/landing-full.png`, fullPage: true });
+}
+
+await test("Landing: CTA hero membuka ruang kerja", async () => {
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.getByTestId("cta-hero").click();
+  await page.waitForURL("**/workspace");
+  await page.getByTestId("editor").waitFor();
+});
+
+/* ---------- Workspace ---------- */
+await page.goto(BASE + "/workspace");
 await page.evaluate(() => localStorage.clear());
 await page.reload();
 
@@ -113,7 +204,10 @@ await test("Ghost-text muncul setelah jeda 1,2 detik", async () => {
   const call = aiCalls.findLast((c) => c.mode === "complete");
   assert(call && call.text.endsWith("berkembang pesat"), "konteks autocomplete");
   const color = await page.getByTestId("ghost-text").evaluate((el) => getComputedStyle(el).color);
-  assert(color === "rgb(156, 163, 175)", `warna ghost ${color}`);
+  assert(color === "rgb(124, 135, 152)", `warna ghost ${color}`);
+  const bg = await page.evaluate(() => getComputedStyle(document.querySelector("main")).backgroundColor || "");
+  const c = contrast(color, "rgb(252, 252, 253)");
+  assert(c >= 3, `ghost harus terbaca jelas, kontras ${c.toFixed(2)}`);
 });
 
 await test("Tab menerima saran dan fokus tetap di editor", async () => {
@@ -327,7 +421,7 @@ await test("Galat API tampil jelas ke pengguna", async () => {
 await test("Tampilan HP: panel jadi laci, tanpa scroll horizontal", async () => {
   const mobile = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true });
   const p = await mobile.newPage();
-  await p.goto(BASE);
+  await p.goto(BASE + "/workspace");
   await p.getByTestId("editor").waitFor();
   assert((await p.getByTestId("sidebar").count()) === 0, "sidebar tertutup di HP");
   assert((await p.getByTestId("right-panel").count()) === 0, "panel tertutup di HP");
@@ -336,6 +430,11 @@ await test("Tampilan HP: panel jadi laci, tanpa scroll horizontal", async () => 
   await p.getByTestId("toggle-panel").click();
   await p.getByTestId("right-panel").waitFor();
   if (SHOTS) await p.screenshot({ path: `${SHOTS}/mobile.png` });
+  await p.goto(BASE);
+  await p.getByTestId("hero").waitFor();
+  const overflowLanding = await p.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+  assert(!overflowLanding, "landing scroll horizontal di HP");
+  if (SHOTS) await p.screenshot({ path: `${SHOTS}/landing-mobile.png`, fullPage: true });
   await mobile.close();
 });
 
