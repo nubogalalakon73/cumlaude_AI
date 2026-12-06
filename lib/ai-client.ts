@@ -5,6 +5,7 @@ interface AiRequest {
   text?: string;
   context?: string;
   messages?: ChatMessage[];
+  sources?: string;
 }
 
 /** Panggil /api/ai dan teruskan potongan teks satu per satu lewat onChunk. Mengembalikan teks penuh. */

@@ -9,11 +9,14 @@ interface Props {
   messages: ChatMessage[];
   setMessages: (updater: (prev: ChatMessage[]) => ChatMessage[]) => void;
   getContext: () => string;
+  /** Potongan pustaka PDF yang relevan dengan pertanyaan, atau "" bila pustaka kosong. */
+  getSources?: (query: string) => string;
+  libraryCount?: number;
 }
 
 const SUGGESTIONS = ["Buatkan kerangka tulisan ini", "Periksa alur argumen saya", "Ringkas naskah ini dalam 3 poin"];
 
-export function ChatPanel({ messages, setMessages, getContext }: Props) {
+export function ChatPanel({ messages, setMessages, getContext, getSources, libraryCount = 0 }: Props) {
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -36,7 +39,7 @@ export function ChatPanel({ messages, setMessages, getContext }: Props) {
     abortRef.current = ctrl;
     try {
       await callAi(
-        { mode: "chat", messages: history, context: getContext() },
+        { mode: "chat", messages: history, context: getContext(), sources: getSources?.(content) || undefined },
         {
           signal: ctrl.signal,
           onChunk: (full) =>
@@ -115,6 +118,11 @@ export function ChatPanel({ messages, setMessages, getContext }: Props) {
           void send(input);
         }}
       >
+        {libraryCount > 0 && (
+          <p data-testid="chat-library-hint" className="mb-2 px-1 text-[11.5px] text-slate-500">
+            Menjawab dari naskah + {libraryCount} PDF di pustaka, lengkap dengan halaman rujukan.
+          </p>
+        )}
         <div className="flex items-end gap-2 rounded-xl border border-secondary/70 bg-white p-1.5 focus-within:border-accent/50 focus-within:ring-4 focus-within:ring-accent/10">
           <textarea
             data-testid="chat-input"
@@ -127,7 +135,7 @@ export function ChatPanel({ messages, setMessages, getContext }: Props) {
               }
             }}
             rows={1}
-            placeholder="Tanya tentang naskah Anda…"
+            placeholder={libraryCount > 0 ? "Tanya tentang naskah atau PDF Anda…" : "Tanya tentang naskah Anda…"}
             className="max-h-32 min-h-[36px] flex-1 resize-none bg-transparent px-2 py-2 text-sm text-slate-800 outline-none placeholder:text-slate-400"
           />
           {busy ? (

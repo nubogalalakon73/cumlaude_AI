@@ -516,6 +516,71 @@ await test("Dokumen baru: bisa mulai dari halaman kosong", async () => {
   await page.getByTestId("start-panel").waitFor({ state: "detached" });
 });
 
+/* ---------- Pustaka PDF ---------- */
+const pdfMaker = await context.newPage();
+await pdfMaker.setContent(`<html><body style="font-family:sans-serif">
+  <h1>Literasi Digital dan Kualitas Penulisan Ilmiah</h1>
+  <p>Penelitian tahun 2024 ini menunjukkan bahwa mahasiswa yang terlatih menilai kredibilitas sumber menulis argumen yang lebih kokoh.</p>
+  <div style="page-break-before:always"></div>
+  <h2>Metode Zettelkasten</h2>
+  <p>Zettelkasten adalah metode mencatat dengan kartu bernomor yang saling terhubung untuk membangun gagasan.</p>
+</body></html>`);
+const PDF = await pdfMaker.pdf({ format: "A5" });
+await pdfMaker.close();
+
+await test("Pustaka: unggah PDF, teks terbaca, data bisa diedit, lalu disitasi", async () => {
+  if (!(await page.getByTestId("right-panel").isVisible())) await page.getByTestId("toggle-panel").click();
+  await page.getByTestId("tab-library").click();
+  await page.getByTestId("library-input").setInputFiles({ name: "literasi.pdf", mimeType: "application/pdf", buffer: PDF });
+  await page.getByTestId("lib-authors").waitFor({ timeout: 15000 });
+  const title = await page.getByTestId("lib-title").inputValue();
+  assert(title.includes("Literasi Digital"), `judul terbaca: ${title}`);
+  assert((await page.getByTestId("lib-year").inputValue()) === "2024", "tahun ditebak dari teks");
+  await page.getByTestId("lib-authors").fill("Wijaya, B.");
+  await page.getByTestId("lib-save").click();
+  const meta = await page.getByTestId("library-item").first().innerText();
+  assert(meta.includes("Wijaya, B.") && meta.includes("2 hlm."), meta);
+  await editor.click();
+  await page.keyboard.press("End");
+  await page.getByTestId("lib-cite").click();
+  await page.waitForFunction(() => document.querySelector("[data-testid=editor]")?.textContent?.includes("(Wijaya, 2024)"));
+  const bib = await page.getByTestId("bib-entry").allInnerTexts();
+  assert(bib.some((b) => b.includes("Literasi Digital dan Kualitas Penulisan Ilmiah")), bib.join(" | "));
+});
+
+await test("Pustaka: tetap tersimpan setelah halaman dimuat ulang", async () => {
+  await page.reload();
+  await editor.waitFor();
+  if (!(await page.getByTestId("right-panel").isVisible())) await page.getByTestId("toggle-panel").click();
+  await page.getByTestId("tab-library").click();
+  await page.getByTestId("library-item").first().waitFor();
+});
+
+await test("Pustaka: Diskusi AI mengirim potongan PDF yang relevan beserta halaman", async () => {
+  await page.getByTestId("tab-chat").click();
+  await page.getByTestId("chat-library-hint").waitFor();
+  const before = aiCalls.length;
+  await page.getByPlaceholder(/Tanya tentang naskah atau PDF/).fill("Apa itu metode zettelkasten?");
+  await page.keyboard.press("Enter");
+  await page.waitForFunction((n) => true, before);
+  await page.waitForTimeout(400);
+  const call = aiCalls.slice(before).find((c) => c.mode === "chat");
+  assert(call && call.sources, "sumber pustaka ikut terkirim");
+  assert(/hlm\. 2/.test(call.sources) && /Zettelkasten/i.test(call.sources) && call.sources.includes("Wijaya"), call.sources);
+});
+
+await test("Pustaka: ghost-text ikut membaca PDF yang relevan", async () => {
+  await editor.click();
+  await page.keyboard.press("Control+End");
+  await page.keyboard.press("Enter");
+  const before = aiCalls.length;
+  await page.keyboard.type("Mahasiswa perlu menilai kredibilitas sumber", { delay: 10 });
+  await page.waitForFunction(() => document.querySelector(".ghost-text, [data-ghost]") !== null, null, { timeout: 6000 }).catch(() => {});
+  const call = aiCalls.slice(before).find((c) => c.mode === "complete");
+  assert(call, "permintaan ghost-text terkirim");
+  assert(call.sources && /kredibilitas/i.test(call.sources), `sumber: ${call.sources}`);
+});
+
 await test("Galat API tampil jelas ke pengguna", async () => {
   await page.unroute("**/api/ai");
   await page.route("**/api/ai", (route) =>

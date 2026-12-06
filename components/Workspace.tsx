@@ -4,13 +4,16 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import Placeholder from "@tiptap/extension-placeholder";
-import { BookMarked, Loader2, MessagesSquare, PanelLeftOpen, PanelRightClose, PanelRightOpen } from "lucide-react";
+import { BookMarked, Library, Loader2, MessagesSquare, PanelLeftOpen, PanelRightClose, PanelRightOpen } from "lucide-react";
 
 import { Sidebar } from "./Sidebar";
 import { SelectionToolbar } from "./SelectionToolbar";
 import { Bibliography } from "./Bibliography";
 import { CitationSearch } from "./CitationSearch";
 import { ChatPanel } from "./ChatPanel";
+import { LibraryPanel } from "./LibraryPanel";
+import { listLibrary, type LibraryItem } from "@/lib/library";
+import { formatSources, searchChunks } from "@/lib/retrieve";
 import { GhostText, getGhost } from "@/lib/ghost-text";
 import { CitationNode, collectCitedIds, docText } from "@/lib/citation-node";
 import { inTextCitation } from "@/lib/citation";
@@ -23,7 +26,7 @@ import type { ChatMessage, CumlaudeDoc, Work } from "@/lib/types";
 const AUTOCOMPLETE_DELAY = 1200;
 const AUTOCOMPLETE_KEY = "cumlaude.autocomplete";
 
-type Tab = "citations" | "chat";
+type Tab = "citations" | "library" | "chat";
 
 function countWords(text: string) {
   const m = text.trim().match(/\S+/g);
@@ -80,6 +83,9 @@ export function Workspace() {
   const [seedQuery, setSeedQuery] = useState<{ text: string; nonce: number } | null>(null);
   const [chats, setChats] = useState<Record<string, ChatMessage[]>>({});
   const [dismissedStart, setDismissedStart] = useState<Record<string, true>>({});
+  const [library, setLibrary] = useState<LibraryItem[]>([]);
+  const libraryRef = useRef<LibraryItem[]>([]);
+  libraryRef.current = library;
 
   const docsRef = useRef(docs);
   docsRef.current = docs;
@@ -135,7 +141,9 @@ export function Workspace() {
       suggestAbort.current = ctrl;
       setSuggesting(true);
       try {
-        const raw = await callAi({ mode: "complete", text: before }, { signal: ctrl.signal });
+        const lib = libraryRef.current;
+        const sources = lib.length ? formatSources(lib, searchChunks(lib, before.slice(-400), 3), 3500) : "";
+        const raw = await callAi({ mode: "complete", text: before, sources: sources || undefined }, { signal: ctrl.signal });
         if (ctrl.signal.aborted) return;
         if (editor.isDestroyed || editor.state.doc !== docAtRequest || editor.state.selection.from !== pos) return;
         const text = tidySuggestion(raw, before);
@@ -205,6 +213,9 @@ export function Workspace() {
     }
     setDocs(loaded);
     setActiveId([...loaded].sort((a, b) => b.updatedAt - a.updatedAt)[0].id);
+    listLibrary()
+      .then(setLibrary)
+      .catch(() => {});
     const ac = window.localStorage.getItem(AUTOCOMPLETE_KEY);
     if (ac !== null) setAutocomplete(ac === "on");
     if (window.innerWidth < 1024) {
@@ -398,6 +409,12 @@ export function Workspace() {
     if (!id) return;
     setChats((prev) => ({ ...prev, [id]: updater(prev[id] ?? []) }));
   };
+  const getSources = (query: string) => {
+    if (!library.length) return "";
+    const q = query + " " + (activeDoc?.title ?? "");
+    return formatSources(library, searchChunks(library, q, 8));
+  };
+
   const getContext = () => {
     const title = activeDoc?.title.trim();
     return (title ? `# ${title}\n\n` : "") + (editor?.getText({ blockSeparator: "\n\n" }) ?? "");
@@ -536,7 +553,8 @@ export function Workspace() {
             <div className="flex gap-1 border-b border-secondary/70 p-2" role="tablist">
               {(
                 [
-                  ["citations", "Sitasi Jurnal", BookMarked],
+                  ["citations", "Sitasi", BookMarked],
+                  ["library", "Pustaka", Library],
                   ["chat", "Diskusi AI", MessagesSquare],
                 ] as const
               ).map(([key, label, Icon]) => (
@@ -558,8 +576,18 @@ export function Workspace() {
               <div className={tab === "citations" ? "h-full" : "hidden"}>
                 <CitationSearch onInsert={insertCitation} citedIds={citedIds} seedQuery={seedQuery} />
               </div>
+              <div className={tab === "library" ? "h-full" : "hidden"}>
+                <LibraryPanel items={library} setItems={setLibrary} onInsert={insertCitation} citedIds={citedIds} />
+              </div>
               <div className={tab === "chat" ? "h-full" : "hidden"}>
-                <ChatPanel key={activeId ?? "none"} messages={chatMessages} setMessages={setChatMessages} getContext={getContext} />
+                <ChatPanel
+                  key={activeId ?? "none"}
+                  messages={chatMessages}
+                  setMessages={setChatMessages}
+                  getContext={getContext}
+                  getSources={getSources}
+                  libraryCount={library.length}
+                />
               </div>
             </div>
           </aside>

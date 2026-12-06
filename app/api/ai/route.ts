@@ -67,7 +67,18 @@ interface Body {
   text?: string;
   context?: string;
   messages?: ChatMessage[];
+  /** Potongan teks dari pustaka PDF pengguna, sudah diberi label [S1], [S2], … */
+  sources?: string;
 }
+
+const SOURCES_CHAT =
+  "\n\nPenulis punya pustaka PDF. Potongan yang paling relevan dengan pertanyaan ada di <pustaka>. " +
+  "Utamakan jawaban dari pustaka ini. Setiap klaim yang berasal dari pustaka WAJIB diberi rujukan dalam format (Penulis, Tahun, hlm. X) sesuai label sumbernya. " +
+  "Jika pustaka tidak memuat jawabannya, katakan terus terang bahwa pustaka tidak membahasnya, lalu beri jawaban umum yang ditandai jelas sebagai pengetahuan umum.";
+
+const SOURCES_COMPLETE =
+  "\n\nPotongan dari pustaka PDF penulis ada di <pustaka>. Bila relevan dengan kalimat yang sedang ditulis, buat lanjutan yang bersandar pada isi pustaka itu " +
+  "(jangan menambahkan tanda kurung sitasi, penulis akan menyisipkannya sendiri). Jika tidak relevan, abaikan pustaka.";
 
 function jsonError(status: number, error: string) {
   return Response.json({ error }, { status });
@@ -106,8 +117,10 @@ export async function POST(req: Request) {
       return jsonError(400, "Pesan diskusi kosong.");
     }
     const doc = (body.context ?? "").slice(0, 60000);
+    const lib = (body.sources ?? "").slice(0, 12000).trim();
     system =
       CHAT_PROMPT +
+      (lib ? SOURCES_CHAT + `\n\n<pustaka>\n${lib}\n</pustaka>` : "") +
       (doc.trim()
         ? `\n\nNaskah aktif penulis:\n<naskah>\n${doc}\n</naskah>`
         : "\n\nPenulis belum menulis apa pun di naskah aktif.");
@@ -134,6 +147,8 @@ export async function POST(req: Request) {
     if (!text) return jsonError(400, "Teks kosong.");
     system = PROMPTS[mode];
     if (mode === "complete") {
+      const lib = (body.sources ?? "").slice(0, 4000).trim();
+      if (lib) system += SOURCES_COMPLETE + `\n\n<pustaka>\n${lib}\n</pustaka>`;
       messages = [{ role: "user", content: `<teks>${(body.text ?? "").slice(-500)}</teks>` }];
       maxTokens = 1024;
       effort = "low";
