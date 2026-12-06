@@ -4,9 +4,9 @@ import { Logo } from "./Logo";
 
 const LINKS = [
   ["Fitur", "#fitur"],
-  ["Agenda", "#agenda"],
   ["Cara Kerja", "#cara-kerja"],
   ["Harga", "#harga"],
+  ["Yang Baru", "#yang-baru"],
   ["FAQ", "#faq"],
 ] as const;
 

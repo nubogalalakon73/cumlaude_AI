@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { Check, Plus } from "lucide-react";
+import { Check, Plus, X } from "lucide-react";
 import { CiteDemo, GhostDemo, RewriteDemo } from "@/components/landing/Demos";
 import { Navbar } from "@/components/landing/Navbar";
 import { Mockup } from "@/components/landing/Mockup";
@@ -104,8 +104,27 @@ const PANEL = [
   "bg-[linear-gradient(140deg,#e7eff7_0%,#c4cfdb_100%)]",
 ];
 
+const WHY_US = [
+  "Saran muncul langsung di naskah, Anda yang memutuskan menerima",
+  "Sitasi hanya dari karya nyata yang Anda pilih di OpenAlex",
+  "Kerangka Bab, editor, dan panel riset dalam satu ruang kerja",
+  "Daftar pustaka APA tersusun dan diperbarui otomatis",
+];
+const WHY_THEM = [
+  "Jawaban di jendela terpisah, harus disalin-tempel ke naskah",
+  "Rujukan bisa terdengar meyakinkan padahal tidak ada",
+  "Percakapan polos tanpa struktur bab atau daftar pustaka",
+  "Format sitasi harus dirapikan dan dicek manual",
+];
+
+const CHANGELOG = [
+  { date: "6 Desember 2026", title: "Kerangka Bab dari AI", body: "Dokumen baru kini dimulai dengan pertanyaan: mau menulis tentang apa? Isi topik dan jenis naskah, lalu kerangka Bab I sampai Penutup langsung masuk ke editor." },
+  { date: "6 Desember 2026", title: "Sitasi yang tidak bisa terpecah", body: "Sitasi in-text kini menjadi satu kesatuan. Mengetik tepat setelahnya tidak lagi menggandakan atau merusak tanda kurung." },
+  { date: "6 Desember 2026", title: "Ruang kerja pindah ke /workspace", body: "Halaman depan kini menjelaskan cara kerja Cumlaude, dan ruang kerja punya alamat sendiri yang bisa langsung ditandai di browser." },
+];
+
 const STEPS = [
-  { title: "Buat dokumen", body: "Buka ruang kerja dan mulai dokumen baru. Tanpa instalasi, tanpa kartu kredit." },
+  { title: "Tulis topik, dapat kerangka", body: "Buka ruang kerja, isi topik dan jenis naskah. Kerangka Bab tersusun dalam hitungan detik. Tanpa instalasi, tanpa kartu kredit." },
   { title: "Tulis bersama AI", body: "Ketik seperti biasa. Terima saran dengan Tab, blok teks untuk parafrase, dan sisipkan sitasi dari panel riset." },
   { title: "Rapikan dan selesaikan", body: "Daftar pustaka tersusun otomatis. Diskusikan naskah dengan asisten untuk memastikan argumen Anda kokoh." },
 ];
@@ -207,26 +226,37 @@ export default function LandingPage() {
           </dl>
         </div>
 
-        {/* ---------- Jelajah, ala portal kampus ---------- */}
-        <section data-testid="trust">
-          <div className="mx-auto max-w-6xl px-5 pb-6 pt-16 sm:px-8">
-            <h2 className="font-display text-[22px] font-bold text-ink">Jelajah Cumlaude</h2>
-            <p className="mt-1 text-[15px] text-slate-600">Temukan jalan pintas sesuai kebutuhan Anda.</p>
-            <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              {[
-                ["Untuk mahasiswa", "Skripsi, tesis, dan disertasi, dari S1 hingga S3.", "#untuk-siapa"],
-                ["Untuk dosen", "Artikel jurnal dan bahan ajar di sela mengajar.", "#untuk-siapa"],
-                ["Sumber rujukan", "250 juta+ karya ilmiah terbuka dari OpenAlex.", "#fitur"],
-                ["Privasi naskah", "Naskah tersimpan di perangkat Anda sendiri.", "#faq"],
-              ].map(([title, body, href]) => (
-                <li key={title} className="card-elev lift rounded-lg">
-                  <a href={href} className="block h-full rounded-lg p-5">
-                    <div className="text-[16px] font-semibold text-primary">{title}</div>
-                    <div className="mt-1.5 text-[15px] leading-snug text-slate-600">{body}</div>
-                  </a>
+        {/* ---------- Ruang kerja utuh ---------- */}
+        <section data-testid="showcase" className="relative mt-20 overflow-hidden bg-ink py-24 text-paper">
+          <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-highlight/60 to-transparent" aria-hidden="true" />
+          <div className="pointer-events-none absolute left-1/2 top-1/2 h-[520px] w-[900px] -translate-x-1/2 -translate-y-1/3 rounded-full bg-primary/25 blur-[120px]" aria-hidden="true" />
+          <div className="relative mx-auto max-w-6xl px-5 sm:px-8">
+            <div className="max-w-2xl">
+              <h2 className="font-display text-[34px] font-bold leading-[1.15] text-paper sm:text-[42px]">Semua bab bertemu di satu layar</h2>
+              <p className="mt-4 font-display text-[18px] leading-relaxed text-paper/75">Daftar naskah di kiri, kertas di tengah, panel riset di kanan.</p>
+            </div>
+            <div className="mt-12 rounded-lg ring-1 ring-white/10 shadow-[0_40px_90px_-30px_rgba(0,0,0,0.8)]">
+              <Mockup />
+            </div>
+          </div>
+        </section>
+
+        {/* ---------- Cara kerja (urutan sungguhan) ---------- */}
+        <section id="cara-kerja" data-testid="how" className="scroll-mt-28 py-24">
+          <div className="mx-auto max-w-6xl px-5 sm:px-8">
+            <SectionHead title="Tiga langkah menuju naskah rapi" />
+            <ol className="relative mt-14 grid gap-10 md:grid-cols-3">
+              <span className="absolute left-0 right-0 top-[22px] hidden h-px bg-secondary md:block" aria-hidden="true" />
+              {STEPS.map((s, i) => (
+                <li key={s.title} className="relative">
+                  <span className="relative grid h-11 w-11 place-items-center rounded-full border-2 border-primary bg-paper font-display text-[20px] font-bold text-primary">
+                    {i + 1}
+                  </span>
+                  <h3 className="mt-5 text-[20px] font-semibold text-ink">{s.title}</h3>
+                  <p className="mt-2 max-w-[30em] text-[16px] leading-relaxed text-slate-600">{s.body}</p>
                 </li>
               ))}
-            </ul>
+            </ol>
           </div>
         </section>
 
@@ -279,17 +309,33 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {/* ---------- Ruang kerja utuh ---------- */}
-        <section data-testid="showcase" className="relative overflow-hidden bg-ink py-24 text-paper">
-          <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-highlight/60 to-transparent" aria-hidden="true" />
-          <div className="pointer-events-none absolute left-1/2 top-1/2 h-[520px] w-[900px] -translate-x-1/2 -translate-y-1/3 rounded-full bg-primary/25 blur-[120px]" aria-hidden="true" />
-          <div className="relative mx-auto max-w-6xl px-5 sm:px-8">
-            <div className="max-w-2xl">
-              <h2 className="font-display text-[34px] font-bold leading-[1.15] text-paper sm:text-[42px]">Semua bab bertemu di satu layar</h2>
-              <p className="mt-4 font-display text-[18px] leading-relaxed text-paper/75">Daftar naskah di kiri, kertas di tengah, panel riset di kanan.</p>
-            </div>
-            <div className="mt-12 rounded-lg ring-1 ring-white/10 shadow-[0_40px_90px_-30px_rgba(0,0,0,0.8)]">
-              <Mockup />
+        {/* ---------- Kenapa bukan chatbot biasa: pola tabel pembanding ---------- */}
+        <section id="kenapa" data-testid="why" className="scroll-mt-28 bg-[#e9edf2] py-24">
+          <div className="mx-auto max-w-6xl px-5 sm:px-8">
+            <SectionHead title="Bukan sekadar chatbot" sub="Chatbot umum menjawab di jendela terpisah. Cumlaude bekerja di dalam naskah Anda, dengan rujukan yang bisa ditelusuri." center />
+            <div className="mx-auto mt-12 grid max-w-4xl gap-5 md:grid-cols-2">
+              <div className="elevated rounded-xl border-2 bg-paper p-7">
+                <div className="flex items-center gap-3">
+                  <span className="grid h-9 w-9 place-items-center rounded-lg bg-primary text-white"><Check size={18} /></span>
+                  <h3 className="font-display text-[20px] font-bold text-ink">Cumlaude AI</h3>
+                </div>
+                <ul className="mt-6 space-y-4">
+                  {WHY_US.map((x) => (
+                    <li key={x} className="flex gap-3 text-[15.5px] leading-snug text-ink"><Check size={18} className="mt-0.5 shrink-0 text-primary" /> {x}</li>
+                  ))}
+                </ul>
+              </div>
+              <div className="card-elev rounded-xl p-7">
+                <div className="flex items-center gap-3">
+                  <span className="grid h-9 w-9 place-items-center rounded-lg bg-mist text-slate-500"><X size={18} /></span>
+                  <h3 className="font-display text-[20px] font-bold text-slate-600">Chatbot umum</h3>
+                </div>
+                <ul className="mt-6 space-y-4">
+                  {WHY_THEM.map((x) => (
+                    <li key={x} className="flex gap-3 text-[15.5px] leading-snug text-slate-600"><X size={18} className="mt-0.5 shrink-0 text-slate-400" /> {x}</li>
+                  ))}
+                </ul>
+              </div>
             </div>
           </div>
         </section>
@@ -322,25 +368,6 @@ export default function LandingPage() {
           </div>
         </section>
 
-        {/* ---------- Cara kerja (urutan sungguhan) ---------- */}
-        <section id="cara-kerja" data-testid="how" className="scroll-mt-28 py-24">
-          <div className="mx-auto max-w-6xl px-5 sm:px-8">
-            <SectionHead title="Tiga langkah menuju naskah rapi" />
-            <ol className="relative mt-14 grid gap-10 md:grid-cols-3">
-              <span className="absolute left-0 right-0 top-[22px] hidden h-px bg-secondary md:block" aria-hidden="true" />
-              {STEPS.map((s, i) => (
-                <li key={s.title} className="relative">
-                  <span className="relative grid h-11 w-11 place-items-center rounded-full border-2 border-primary bg-paper font-display text-[20px] font-bold text-primary">
-                    {i + 1}
-                  </span>
-                  <h3 className="mt-5 text-[20px] font-semibold text-ink">{s.title}</h3>
-                  <p className="mt-2 max-w-[30em] text-[16px] leading-relaxed text-slate-600">{s.body}</p>
-                </li>
-              ))}
-            </ol>
-          </div>
-        </section>
-
         {/* ---------- Untuk siapa ---------- */}
         <section id="untuk-siapa" data-testid="testimonials" className="scroll-mt-28 py-24">
           <div className="mx-auto max-w-6xl px-5 sm:px-8">
@@ -363,6 +390,45 @@ export default function LandingPage() {
                   </article>
                 ))}
               </div>
+            </div>
+          </div>
+        </section>
+
+        {/* ---------- Jelajah, ala portal kampus ---------- */}
+        <section data-testid="trust">
+          <div className="mx-auto max-w-6xl px-5 pb-6 pt-16 sm:px-8">
+            <h2 className="font-display text-[22px] font-bold text-ink">Jelajah Cumlaude</h2>
+            <p className="mt-1 text-[15px] text-slate-600">Temukan jalan pintas sesuai kebutuhan Anda.</p>
+            <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {[
+                ["Untuk mahasiswa", "Skripsi, tesis, dan disertasi, dari S1 hingga S3.", "#untuk-siapa"],
+                ["Untuk dosen", "Artikel jurnal dan bahan ajar di sela mengajar.", "#untuk-siapa"],
+                ["Sumber rujukan", "250 juta+ karya ilmiah terbuka dari OpenAlex.", "#fitur"],
+                ["Privasi naskah", "Naskah tersimpan di perangkat Anda sendiri.", "#faq"],
+              ].map(([title, body, href]) => (
+                <li key={title} className="card-elev lift rounded-lg">
+                  <a href={href} className="block h-full rounded-lg p-5">
+                    <div className="text-[16px] font-semibold text-primary">{title}</div>
+                    <div className="mt-1.5 text-[15px] leading-snug text-slate-600">{body}</div>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+
+        {/* ---------- Yang baru: catatan pembaruan nyata ---------- */}
+        <section id="yang-baru" data-testid="changelog" className="scroll-mt-28 py-24">
+          <div className="mx-auto max-w-6xl px-5 sm:px-8">
+            <SectionHead title="Yang baru di Cumlaude" sub="Kami terus memperbaiki ruang kerja. Ini pembaruan terbarunya." link={{ href: "/workspace", label: "Coba sekarang" }} />
+            <div className="mt-10 grid gap-5 md:grid-cols-3">
+              {CHANGELOG.map((c) => (
+                <article key={c.title} className="card-elev lift flex flex-col rounded-xl p-6">
+                  <time className="text-[13px] font-semibold text-highlight">{c.date}</time>
+                  <h3 className="mt-2 font-display text-[19px] font-bold leading-snug text-ink">{c.title}</h3>
+                  <p className="mt-2 text-[15px] leading-relaxed text-slate-600">{c.body}</p>
+                </article>
+              ))}
             </div>
           </div>
         </section>

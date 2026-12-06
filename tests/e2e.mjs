@@ -96,7 +96,7 @@ await page.goto(BASE);
 
 await test("Landing: semua bagian tampil tanpa layar loading", async () => {
   assert(!(await page.getByText("Menyiapkan ruang kerja").count()), "layar loading tidak boleh ada");
-  for (const id of ["navbar", "hero", "grad-stamp", "hero-mockup", "trust", "metrics", "features", "demo-ghost", "demo-cite", "demo-rewrite", "showcase", "agenda", "how", "testimonials", "pricing", "integrity", "faq", "footer"]) {
+  for (const id of ["navbar", "hero", "grad-stamp", "hero-mockup", "trust", "metrics", "features", "demo-ghost", "demo-cite", "demo-rewrite", "showcase", "why", "changelog", "agenda", "how", "testimonials", "pricing", "integrity", "faq", "footer"]) {
     assert(await page.getByTestId(id).isVisible(), `${id} tidak terlihat`);
   }
   assert((await page.getByTestId("feature").count()) === 4, "empat fitur");
@@ -495,6 +495,8 @@ await test("Dokumen baru: panel awal menyusun kerangka bab dengan AI", async () 
   assert((await page.getByTestId("doc-title").inputValue()) === "Literasi digital mahasiswa", "judul terisi");
   const heads = await page.locator("[data-testid=editor] h2, [data-testid=editor] h3").allInnerTexts();
   assert(heads.join("|") === "BAB I PENDAHULUAN|1.1 Latar Belakang|1.2 Rumusan Masalah|BAB II TINJAUAN PUSTAKA|2.1 Literasi Digital", heads.join("|"));
+  await page.waitForFunction(() => document.activeElement?.closest("[data-testid=editor]"));
+  await page.waitForTimeout(150);
   await page.keyboard.type("Perkembangan teknologi");
   const firstP = await page.locator("[data-testid=editor] h3 + p").first().innerText();
   assert(firstP.startsWith("Perkembangan teknologi"), `kursor di Latar Belakang: ${firstP}`);
