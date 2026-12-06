@@ -1,11 +1,10 @@
-import { BookMarked, FileText, GraduationCap, MessagesSquare, Plus, Quote, Sparkles, Wand2 } from "lucide-react";
+import { BookMarked, FileText, GraduationCap, MessagesSquare, Plus } from "lucide-react";
 
-/** Tiruan ringan ruang kerja Cumlaude untuk hero. Animasi ketik + ghost-text pakai CSS murni. */
+/** Tiruan statis ruang kerja Cumlaude. */
 export function Mockup() {
   return (
     <div data-testid="hero-mockup" className="relative">
-      <div className="absolute -inset-6 -z-10 rounded-[2rem] bg-gradient-to-br from-primary/15 via-highlight/10 to-transparent blur-2xl" />
-      <div className="overflow-hidden rounded-2xl border border-secondary bg-paper shadow-2xl shadow-primary/10">
+            <div className="overflow-hidden rounded-md border border-secondary bg-paper">
         {/* bilah jendela */}
         <div className="flex items-center gap-1.5 border-b border-secondary/70 bg-mist px-4 py-2.5">
           <span className="h-2.5 w-2.5 rounded-full bg-secondary" />
@@ -34,17 +33,11 @@ export function Mockup() {
             <div className="mt-3 font-serif text-[12.5px] leading-[1.8] text-ink sm:text-[13.5px]">
               Kecerdasan buatan generatif telah mengubah cara mahasiswa membaca dan menulis karya ilmiah. Kemampuan menilai sumber secara kritis kini menjadi inti literasi digital{" "}
               <span className="rounded-sm bg-primary/12 px-0.5 text-primary-dark">(Wijaya, 2024)</span>. Namun, adopsinya di kampus{" "}
-              <span className="mock-typed">terus meningkat</span>
-              <span className="mock-ghost">
+              terus meningkat
+              <span className="text-ghost">
                 {" "}sehingga perguruan tinggi perlu pedoman yang jelas agar teknologi ini memperkuat proses berpikir.
                 <kbd className="ml-1 rounded border border-secondary bg-mist px-1 font-sans text-[9px] text-ghost">Tab</kbd>
               </span>
-            </div>
-            {/* toolbar melayang */}
-            <div className="mock-toolbar absolute left-8 top-[52%] flex items-center gap-0.5 rounded-lg bg-ink p-1 text-[10px] text-slate-200 shadow-xl max-sm:hidden">
-              <span className="flex items-center gap-1 rounded px-1.5 py-1"><Wand2 size={10} /> Parafrase</span>
-              <span className="flex items-center gap-1 rounded bg-white/10 px-1.5 py-1 text-white"><Sparkles size={10} /> Perluas</span>
-              <span className="flex items-center gap-1 rounded px-1.5 py-1"><Quote size={10} /> Sitasi</span>
             </div>
             <div className="mt-5 border-t border-secondary/60 pt-3">
               <div className="font-display text-[12px] font-semibold text-ink">Daftar Pustaka</div>

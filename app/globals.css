@@ -13,7 +13,7 @@
   --color-accent-soft: #e7eff7;
   --color-mist: #f3f6f9;
   --color-ghost: #7c8798;
-  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-sans: var(--font-source), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   /* Cambria (Windows/Office). Di perangkat tanpa Cambria dipakai Caladea, kembaran metriknya. */
   --font-serif: Cambria, var(--font-caladea), Georgia, "Times New Roman", serif;
   --font-display: Cambria, var(--font-caladea), Georgia, "Times New Roman", serif;
@@ -126,40 +126,23 @@ body {
   outline-offset: 1px;
 }
 
-/* ---------- Landing: animasi mockup ---------- */
-.mock-typed {
-  background: linear-gradient(var(--color-ink), var(--color-ink)) no-repeat;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  background-size: 0% 100%;
-  animation: mock-type 6s steps(16, end) infinite;
+/* ---------- Landing: satu momen gerak, cap predikat mendarat di sampul ---------- */
+.stamp {
+  transform: rotate(-14deg);
+  animation: stamp-in 700ms cubic-bezier(0.2, 1.4, 0.4, 1) 500ms both;
+  background: rgba(252, 252, 253, 0.6);
 }
-.mock-ghost {
-  color: var(--color-ghost);
-  opacity: 0;
-  animation: mock-ghost 6s ease infinite;
-}
-.mock-toolbar {
-  animation: mock-float 6s ease-in-out infinite;
-}
-@keyframes mock-type {
-  0% { background-size: 0% 100%; }
-  25%, 100% { background-size: 100% 100%; }
-}
-@keyframes mock-ghost {
-  0%, 38% { opacity: 0; }
-  46%, 88% { opacity: 1; }
-  100% { opacity: 0; }
-}
-@keyframes mock-float {
-  0%, 100% { transform: translateY(0); opacity: 0.95; }
-  50% { transform: translateY(-4px); opacity: 1; }
+@keyframes stamp-in {
+  from { opacity: 0; transform: rotate(-26deg) scale(1.6); }
+  to { opacity: 1; transform: rotate(-14deg) scale(1); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .mock-typed { animation: none; background-size: 100% 100%; }
-  .mock-ghost { animation: none; opacity: 1; }
-  .mock-toolbar { animation: none; }
+  .stamp { animation: none; }
+}
+.toc-leader {
+  flex: 1;
+  border-bottom: 1.5px dotted var(--color-highlight);
+  margin: 0 0.6em 0.35em;
 }
 .faq-item summary::-webkit-details-marker { display: none; }
 .faq-item[open] .faq-icon { transform: rotate(45deg); }

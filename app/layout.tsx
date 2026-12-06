@@ -1,8 +1,9 @@
 import type { Metadata, Viewport } from "next";
-import { Caladea } from "next/font/google";
+import { Caladea, Source_Sans_3 } from "next/font/google";
 import "./globals.css";
 
 const caladea = Caladea({ subsets: ["latin"], weight: ["400", "700"], style: ["normal", "italic"], variable: "--font-caladea", display: "swap" });
+const sourceSans = Source_Sans_3({ subsets: ["latin"], variable: "--font-source", display: "swap" });
 
 export const metadata: Metadata = {
   title: "Cumlaude AI — Asisten Penulisan Akademik & Riset Cerdas",
@@ -19,7 +20,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="id" className={caladea.variable}>
+    <html lang="id" className={`${caladea.variable} ${sourceSans.variable}`}>
       <body>{children}</body>
     </html>
   );

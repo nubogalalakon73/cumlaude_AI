@@ -95,12 +95,12 @@ await page.goto(BASE);
 
 await test("Landing: semua bagian tampil tanpa layar loading", async () => {
   assert(!(await page.getByText("Menyiapkan ruang kerja").count()), "layar loading tidak boleh ada");
-  for (const id of ["navbar", "hero", "hero-mockup", "trust", "features", "how", "testimonials", "pricing", "faq", "footer"]) {
+  for (const id of ["navbar", "hero", "cover-sheet", "hero-mockup", "trust", "features", "how", "testimonials", "pricing", "faq", "footer"]) {
     assert(await page.getByTestId(id).isVisible(), `${id} tidak terlihat`);
   }
   assert((await page.getByTestId("feature").count()) === 4, "empat fitur");
   const html = await (await fetch(BASE)).text();
-  assert(html.includes("Tulis karya ilmiah lebih cepat"), "headline tidak dirender di server");
+  assert(html.includes("Dari halaman kosong sampai sidang"), "headline tidak dirender di server");
 });
 
 await test("Landing: semua CTA mengarah ke /workspace", async () => {
