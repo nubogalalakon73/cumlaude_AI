@@ -95,7 +95,7 @@ await page.goto(BASE);
 
 await test("Landing: semua bagian tampil tanpa layar loading", async () => {
   assert(!(await page.getByText("Menyiapkan ruang kerja").count()), "layar loading tidak boleh ada");
-  for (const id of ["navbar", "hero", "cover-sheet", "hero-mockup", "trust", "features", "how", "testimonials", "pricing", "faq", "footer"]) {
+  for (const id of ["navbar", "hero", "cover-sheet", "hero-mockup", "trust", "features", "agenda", "how", "testimonials", "pricing", "integrity", "faq", "footer"]) {
     assert(await page.getByTestId(id).isVisible(), `${id} tidak terlihat`);
   }
   assert((await page.getByTestId("feature").count()) === 4, "empat fitur");
@@ -117,6 +117,22 @@ await test("Landing: navbar sticky dan menu menuju bagian yang benar", async () 
   await page.waitForTimeout(800);
   const top = await page.getByTestId("navbar").boundingBox();
   assert(top.y === 0, "navbar harus menempel di atas");
+});
+
+await test("Landing: mega-menu Fitur terbuka saat hover dan fokus keyboard", async () => {
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const panel = page.getByTestId("mega-menu");
+  assert(!(await panel.isVisible()), "awalnya tersembunyi");
+  await page.locator("nav").getByRole("link", { name: "Fitur" }).hover();
+  await panel.waitFor({ state: "visible", timeout: 2000 });
+  assert((await panel.getByRole("link").count()) === 7, "harus berisi 7 tautan");
+  await page.mouse.move(5, 700);
+  await panel.waitFor({ state: "hidden", timeout: 2000 });
+  await page.locator("nav").getByRole("link", { name: "Fitur" }).focus();
+  await panel.waitFor({ state: "visible", timeout: 2000 });
+  await page.keyboard.press("Tab");
+  assert(await page.evaluate(() => document.activeElement.closest("[data-testid=mega-menu]") !== null), "Tab harus masuk ke panel");
+  await page.evaluate(() => document.activeElement.blur());
 });
 
 await test("Landing: FAQ accordion buka-tutup", async () => {

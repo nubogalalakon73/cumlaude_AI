@@ -17,11 +17,31 @@ const btnPrimary =
 const btnQuiet =
   "inline-flex items-center justify-center rounded-md border border-secondary px-6 py-3.5 text-[16px] font-semibold text-ink transition-colors hover:border-highlight hover:bg-mist";
 
-function SectionHead({ title, sub, center = false }: { title: string; sub?: string; center?: boolean }) {
-  return (
+function SectionHead({
+  title,
+  sub,
+  center = false,
+  link,
+}: {
+  title: string;
+  sub?: string;
+  center?: boolean;
+  link?: { href: string; label: string };
+}) {
+  const head = (
     <div className={center ? "mx-auto max-w-2xl text-center" : "max-w-2xl"}>
       <h2 className="font-display text-[34px] font-bold leading-[1.15] text-ink sm:text-[42px]">{title}</h2>
       {sub && <p className="mt-4 text-[18px] leading-relaxed text-slate-600">{sub}</p>}
+    </div>
+  );
+  if (!link) return head;
+  // Kepala bagian ala portal: judul di kiri, "Selengkapnya" di kanan, satu garis dasar
+  return (
+    <div className="flex flex-wrap items-end justify-between gap-4 border-b border-secondary pb-6">
+      {head}
+      <a href={link.href} className="text-[15px] font-semibold text-primary underline-offset-4 hover:underline">
+        {link.label}
+      </a>
     </div>
   );
 }
@@ -139,6 +159,20 @@ const STEPS = [
   { title: "Rapikan dan selesaikan", body: "Daftar pustaka tersusun otomatis. Diskusikan naskah dengan asisten untuk memastikan argumen Anda kokoh." },
 ];
 
+const AGENDA = [
+  { tile: ["01", "Minggu"], title: "Proposal dan Bab I", body: "Susun latar belakang dan rumusan masalah. Minta asisten membuat kerangka bab sebagai titik awal.", tool: "Asisten diskusi" },
+  { tile: ["03", "Minggu"], title: "Tinjauan pustaka", body: "Kumpulkan rujukan tanpa meninggalkan naskah. Sitasi masuk di posisi kursor, pustaka tersusun sendiri.", tool: "Sitasi OpenAlex" },
+  { tile: ["07", "Minggu"], title: "Metode dan pembahasan", body: "Bagian terpanjang. Ghost-text menjaga momentum, parafrase merapikan kalimat yang kaku.", tool: "Ghost-text, parafrase" },
+  { tile: ["12", "Minggu"], title: "Revisi menjelang sidang", body: "Periksa kerunutan argumen per bab sebelum naskah sampai ke meja pembimbing dan penguji.", tool: "Asisten diskusi" },
+];
+
+const INTEGRITY = [
+  ["OpenAlex", "Rujukan hanya dari karya ilmiah nyata"],
+  ["APA edisi ke-7", "Sitasi in-text dan daftar pustaka"],
+  ["Naskah di perangkat", "Tersimpan di browser Anda sendiri"],
+  ["Tanpa rujukan karangan", "AI dilarang menambah data atau sumber"],
+];
+
 const PERSONAS = [
   { role: "Mahasiswa tingkat akhir", body: "Mulai dari halaman kosong terasa berat. Ghost-text menjaga momentum menulis, dan panel sitasi memangkas waktu bolak-balik antara jurnal dan naskah." },
   { role: "Dosen dan pembimbing", body: "Asisten diskusi memeriksa kerunutan argumen sebelum naskah dikirim ke jurnal, dan daftar pustaka APA tidak perlu lagi disusun manual." },
@@ -188,6 +222,7 @@ export default function LandingPage() {
         <section data-testid="trust" className="bg-mist">
           <div className="mx-auto max-w-6xl px-5 py-12 sm:px-8">
             <h2 className="font-display text-[22px] font-bold text-ink">Jelajah Cumlaude</h2>
+            <p className="mt-1 text-[15px] text-slate-600">Temukan jalan pintas sesuai kebutuhan Anda.</p>
             <ul className="mt-6 grid gap-px overflow-hidden rounded-md border border-secondary bg-secondary sm:grid-cols-2 lg:grid-cols-4">
               {[
                 ["Untuk mahasiswa", "Skripsi, tesis, dan disertasi, dari S1 hingga S3.", "#untuk-siapa"],
@@ -257,15 +292,43 @@ export default function LandingPage() {
           </div>
         </section>
 
+        {/* ---------- Agenda menulis, pola "Agenda Kegiatan" portal kampus ---------- */}
+        <section id="agenda" data-testid="agenda" className="scroll-mt-28 py-24">
+          <div className="mx-auto max-w-6xl px-5 sm:px-8">
+            <SectionHead
+              title="Agenda menulis skripsi"
+              sub="Contoh satu semester. Di setiap tahap, ada alat Cumlaude yang paling membantu."
+              link={{ href: "#fitur", label: "Lihat semua alat" }}
+            />
+            <ol className="divide-y divide-secondary border-b border-secondary">
+              {AGENDA.map((a) => (
+                <li key={a.title} className="grid grid-cols-[72px_1fr] items-start gap-5 py-7 sm:grid-cols-[88px_1fr_220px] sm:gap-8">
+                  <div className="rounded-md border border-secondary bg-paper text-center">
+                    <div className="rounded-t-md bg-primary py-1 text-[12px] font-semibold text-white">{a.tile[1]}</div>
+                    <div className="py-2 font-display text-[30px] font-bold leading-none text-ink">{a.tile[0]}</div>
+                  </div>
+                  <div>
+                    <h3 className="font-display text-[22px] font-bold leading-snug text-ink">{a.title}</h3>
+                    <p className="mt-1.5 max-w-[38em] text-[16px] leading-relaxed text-slate-600">{a.body}</p>
+                  </div>
+                  <div className="col-start-2 text-[14px] text-slate-500 sm:col-start-3 sm:pt-1.5 sm:text-right">
+                    Dibantu oleh <span className="font-semibold text-primary">{a.tool}</span>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </section>
+
         {/* ---------- Cara kerja (urutan sungguhan) ---------- */}
-        <section id="cara-kerja" data-testid="how" className="scroll-mt-28 py-24">
+        <section id="cara-kerja" data-testid="how" className="scroll-mt-28 border-t border-secondary bg-mist py-24">
           <div className="mx-auto max-w-6xl px-5 sm:px-8">
             <SectionHead title="Tiga langkah menuju naskah rapi" />
             <ol className="relative mt-14 grid gap-10 md:grid-cols-3">
               <span className="absolute left-0 right-0 top-[22px] hidden h-px bg-secondary md:block" aria-hidden="true" />
               {STEPS.map((s, i) => (
                 <li key={s.title} className="relative">
-                  <span className="relative grid h-11 w-11 place-items-center rounded-full border-2 border-primary bg-paper font-display text-[20px] font-bold text-primary">
+                  <span className="relative grid h-11 w-11 place-items-center rounded-full border-2 border-primary bg-mist font-display text-[20px] font-bold text-primary">
                     {i + 1}
                   </span>
                   <h3 className="mt-5 text-[20px] font-semibold text-ink">{s.title}</h3>
@@ -279,14 +342,25 @@ export default function LandingPage() {
         {/* ---------- Untuk siapa ---------- */}
         <section id="untuk-siapa" data-testid="testimonials" className="scroll-mt-28 border-t border-secondary py-24">
           <div className="mx-auto max-w-6xl px-5 sm:px-8">
-            <SectionHead title="Dibuat untuk ritme kerja akademik" />
-            <div className="mt-12 grid gap-x-12 gap-y-10 md:grid-cols-3">
-              {PERSONAS.map((p) => (
-                <div key={p.role} className="border-l-2 border-primary pl-5">
-                  <h3 className="font-display text-[22px] font-bold text-ink">{p.role}</h3>
-                  <p className="mt-3 text-[16px] leading-relaxed text-slate-600">{p.body}</p>
+            <SectionHead title="Dibuat untuk ritme kerja akademik" sub="Tiga peran, satu kebutuhan: naskah yang jujur dan rapi." link={{ href: "/workspace", label: "Coba sesuai peran Anda" }} />
+            <div className="mt-12 grid gap-12 lg:grid-cols-[1.25fr_1fr]">
+              <article className="border-l-2 border-primary pl-7">
+                <div className="text-[13px] font-semibold text-highlight">Paling sering memakai</div>
+                <h3 className="mt-2 font-display text-[32px] font-bold leading-tight text-ink">{PERSONAS[0].role}</h3>
+                <p className="mt-4 max-w-[36em] text-[18px] leading-relaxed text-slate-600">{PERSONAS[0].body}</p>
+                <div className="mt-7 grid max-w-md grid-cols-2 gap-px overflow-hidden rounded-md border border-secondary bg-secondary text-[14px]">
+                  <div className="bg-paper p-4"><div className="font-display text-[26px] font-bold text-primary">S1–S3</div><div className="mt-1 text-slate-600">Skripsi, tesis, disertasi</div></div>
+                  <div className="bg-paper p-4"><div className="font-display text-[26px] font-bold text-primary">Tab</div><div className="mt-1 text-slate-600">Satu tombol menerima saran</div></div>
                 </div>
-              ))}
+              </article>
+              <div className="divide-y divide-secondary border-y border-secondary">
+                {PERSONAS.slice(1).map((p) => (
+                  <article key={p.role} className="py-7">
+                    <h4 className="font-display text-[22px] font-bold text-ink">{p.role}</h4>
+                    <p className="mt-2.5 text-[16px] leading-relaxed text-slate-600">{p.body}</p>
+                  </article>
+                ))}
+              </div>
             </div>
           </div>
         </section>
@@ -348,6 +422,26 @@ export default function LandingPage() {
                 </details>
               ))}
             </div>
+          </div>
+        </section>
+
+        {/* ---------- Komitmen integritas, pola strip lencana portal ---------- */}
+        <section id="integritas" data-testid="integrity" className="scroll-mt-28 border-t border-secondary py-12">
+          <div className="mx-auto max-w-6xl px-5 sm:px-8">
+            <h2 className="font-display text-[22px] font-bold text-ink">Komitmen integritas akademik</h2>
+            <ul className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {INTEGRITY.map(([k, v]) => (
+                <li key={k} className="flex items-start gap-3 rounded-md border border-secondary bg-paper p-4">
+                  <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full bg-accent-soft text-primary">
+                    <Check size={15} />
+                  </span>
+                  <span>
+                    <span className="block text-[15px] font-semibold text-ink">{k}</span>
+                    <span className="mt-0.5 block text-[14px] leading-snug text-slate-600">{v}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
           </div>
         </section>
 
