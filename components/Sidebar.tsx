@@ -69,7 +69,7 @@ export function Sidebar({ docs, activeId, onSelect, onCreate, onDelete, onClose,
       ) : (
       <nav className="mt-3 flex-1 overflow-y-auto px-2 pb-4" aria-label="Daftar dokumen">
         {sorted.length === 0 && (
-          <p className="px-2 py-6 text-center text-sm text-slate-400">Belum ada dokumen.</p>
+          <p className="px-2 py-6 text-center text-sm text-slate-500">Belum ada dokumen.</p>
         )}
         <ul className="space-y-0.5">
           {sorted.map((doc) => {
@@ -88,7 +88,7 @@ export function Sidebar({ docs, activeId, onSelect, onCreate, onDelete, onClose,
                     <span className="block truncate text-sm font-medium text-slate-800">
                       {doc.title.trim() || "Tanpa judul"}
                     </span>
-                    <span className="block text-xs text-slate-400">{formatRelative(doc.updatedAt)}</span>
+                    <span className="block text-xs text-slate-500">{formatRelative(doc.updatedAt)}</span>
                   </span>
                 </button>
                 <button
@@ -106,7 +106,7 @@ export function Sidebar({ docs, activeId, onSelect, onCreate, onDelete, onClose,
         </ul>
       </nav>
       )}
-      <div className="border-t border-secondary/70 px-4 py-3 text-[11px] leading-relaxed text-slate-400">
+      <div className="border-t border-secondary/70 px-4 py-3 text-[11px] leading-relaxed text-slate-500">
         Tersimpan otomatis di browser ini.
       </div>
     </aside>

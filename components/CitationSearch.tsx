@@ -70,7 +70,7 @@ export function CitationSearch({ onInsert, citedIds, seedQuery, style = "apa" }:
             className="w-full rounded-lg border border-secondary/70 bg-white py-2.5 pl-9 pr-3 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-accent/50 focus:ring-4 focus:ring-accent/10"
           />
         </label>
-        <p className="mt-2 text-[11px] text-slate-400">Sumber: OpenAlex, lebih dari 250 juta karya ilmiah terbuka.</p>
+        <p className="mt-2 text-[11px] text-slate-500">Sumber: OpenAlex, lebih dari 250 juta karya ilmiah terbuka.</p>
       </form>
 
       <div className="mt-3 flex-1 overflow-y-auto px-4 pb-4" data-testid="citation-results">
@@ -104,7 +104,7 @@ export function CitationSearch({ onInsert, citedIds, seedQuery, style = "apa" }:
                   <p className="mt-1 text-xs text-slate-500">
                     {w.authors[0] ?? "Penulis tidak diketahui"}
                     {w.authors.length > 1 && " dkk."} · {w.year ?? "t.t."}
-                    {w.venue && <span className="text-slate-400"> · {w.venue}</span>}
+                    {w.venue && <span className="text-slate-500"> · {w.venue}</span>}
                   </p>
                   {w.abstract && <p className="mt-2 line-clamp-3 text-xs leading-relaxed text-slate-600">{w.abstract}</p>}
                   <div className="mt-3 flex items-center justify-between gap-2">

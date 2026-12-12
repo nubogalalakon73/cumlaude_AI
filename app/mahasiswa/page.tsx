@@ -44,7 +44,7 @@ export default function MahasiswaPage() {
     <PageShell
       testid="page-mahasiswa"
       eyebrow="Untuk mahasiswa"
-      title="Skripsi yang Anda tulis sendiri, dengan rujukan yang bisa dipertanggungjawabkan."
+      title={"Skripsi yang Anda tulis sendiri, dengan rujukan yang bisa dipertanggung\u00adjawabkan."}
       lead="Cumlaude menemani dari kerangka sampai berkas Word siap diserahkan. AI membantu menulis dan memeriksa, keputusan tetap di tangan Anda."
     >
       <section className="py-20">

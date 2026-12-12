@@ -287,7 +287,7 @@ export default function LandingPage() {
               {CHAPTERS.map((c, i) => (
                 <article key={c.bab} id={`bab-${i + 1}`} data-testid="feature" className="scroll-mt-28 grid items-start gap-10 lg:grid-cols-2 lg:gap-16">
                   <div className={i % 2 === 1 ? "lg:order-2" : ""}>
-                    <div className="font-brand text-[20px] font-semibold italic text-highlight">{c.bab}</div>
+                    <div className="font-brand text-[20px] font-semibold italic text-primary">{c.bab}</div>
                     <h3 className="mt-2 font-display text-[30px] font-bold leading-tight text-ink sm:text-[34px]">{c.title}</h3>
                     <p className="mt-4 max-w-[36em] text-[17px] leading-relaxed text-slate-600">{c.body}</p>
                     <ul className="mt-6 space-y-2.5">
@@ -378,7 +378,7 @@ export default function LandingPage() {
             <SectionHead title="Dibuat untuk ritme kerja akademik" sub="Tiga peran, satu kebutuhan: naskah yang jujur dan rapi." link={{ href: "/workspace", label: "Coba sesuai peran Anda" }} />
             <div className="mt-12 grid gap-12 lg:grid-cols-[1.25fr_1fr]">
               <article className="elevated rounded-md border bg-paper p-7 sm:p-9">
-                <div className="text-[13px] font-semibold text-highlight">Paling sering memakai</div>
+                <div className="text-[13px] font-semibold text-primary">Paling sering memakai</div>
                 <h3 className="mt-2 font-display text-[32px] font-bold leading-tight text-ink">{PERSONAS[0].role}</h3>
                 <p className="mt-4 max-w-[36em] text-[18px] leading-relaxed text-slate-600">{PERSONAS[0].body}</p>
                 <div className="mt-7 grid max-w-md grid-cols-2 gap-px overflow-hidden rounded-md border border-secondary bg-secondary text-[14px]">
@@ -428,7 +428,7 @@ export default function LandingPage() {
             <div className="mt-10 grid gap-5 md:grid-cols-3">
               {CHANGELOG.map((c) => (
                 <article key={c.title} className="card-elev lift flex flex-col rounded-xl p-6">
-                  <time className="text-[13px] font-semibold text-highlight">{c.date}</time>
+                  <time className="text-[13px] font-semibold text-primary">{c.date}</time>
                   <h3 className="mt-2 font-display text-[19px] font-bold leading-snug text-ink">{c.title}</h3>
                   <p className="mt-2 text-[15px] leading-relaxed text-slate-600">{c.body}</p>
                 </article>
