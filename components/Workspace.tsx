@@ -745,7 +745,7 @@ export function Workspace() {
   };
 
   if (!ready) {
-    return <div className="grid h-dvh place-items-center text-sm text-slate-400">Menyiapkan ruang kerja…</div>;
+    return <div className="grid h-dvh place-items-center text-sm text-slate-500">Menyiapkan ruang kerja…</div>;
   }
 
   return (
@@ -906,7 +906,7 @@ export function Workspace() {
           <div className="flex items-center gap-3">
             <span data-testid="word-count">{words.toLocaleString("id-ID")} kata</span>
             {suggesting && (
-              <span className="flex items-center gap-1.5 text-slate-400" data-testid="suggesting">
+              <span className="flex items-center gap-1.5 text-slate-500" data-testid="suggesting">
                 <Loader2 size={12} className="animate-spin" /> Cumlaude sedang menulis…
               </span>
             )}

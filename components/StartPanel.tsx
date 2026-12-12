@@ -147,7 +147,7 @@ export function StartPanel({ onUse, onBlank, defaults = {} }: Props) {
                 {c.label}
               </button>
             ))}
-            <span className="ml-1 text-[12px] text-slate-400">
+            <span className="ml-1 text-[12px] text-slate-500">
               {chapters === null ? (kind === "Disertasi" ? "biasanya 6 bab" : "biasanya 5 bab") : "Pendahuluan sampai Penutup"}
             </span>
           </div>
@@ -161,7 +161,7 @@ export function StartPanel({ onUse, onBlank, defaults = {} }: Props) {
           data-testid="toggle-guide"
           onClick={() => setGuideOpen((v) => !v)}
           aria-expanded={guideOpen}
-          className="mt-3 inline-flex items-center gap-1 text-[13px] font-semibold text-primary hover:underline"
+          className="mt-2 inline-flex min-h-8 items-center gap-1 py-1 text-[13px] font-semibold text-primary hover:underline"
         >
           <ChevronDown size={14} className={`transition-transform ${guideOpen ? "rotate-180" : ""}`} />
           {isThesis ? "Tempel sistematika dari pedoman kampus Anda" : "Tempel struktur dari template jurnal tujuan"}

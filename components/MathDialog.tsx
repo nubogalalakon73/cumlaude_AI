@@ -128,7 +128,7 @@ export function MathDialog({
             ) : preview.html ? (
               <span dangerouslySetInnerHTML={{ __html: preview.html }} />
             ) : (
-              <p className="text-[12.5px] text-slate-400">Pratinjau rumus muncul di sini.</p>
+              <p className="text-[12.5px] text-slate-500">Pratinjau rumus muncul di sini.</p>
             )}
           </div>
           <div className="inline-flex rounded-lg bg-canvas p-0.5 text-[12.5px]" role="radiogroup" aria-label="Letak rumus">

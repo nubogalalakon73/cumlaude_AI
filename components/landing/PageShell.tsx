@@ -31,7 +31,7 @@ export function PageShell({
         <section className="border-b border-secondary bg-paper">
           <div className="mx-auto max-w-6xl px-5 pb-14 pt-14 sm:px-8 sm:pt-20">
             {eyebrow && <p className="font-brand text-[17px] italic text-primary">{eyebrow}</p>}
-            <h1 className="mt-2 max-w-3xl font-display text-[38px] font-bold leading-[1.1] text-ink sm:text-[50px]">{title}</h1>
+            <h1 className="mt-2 max-w-3xl font-display text-[34px] font-bold leading-[1.1] text-ink [overflow-wrap:break-word] hyphens-auto sm:text-[50px]">{title}</h1>
             {lead && <p className="mt-5 max-w-2xl font-display text-[18px] leading-relaxed text-slate-600">{lead}</p>}
             {cta && (
               <div className="mt-8 flex flex-wrap gap-3">

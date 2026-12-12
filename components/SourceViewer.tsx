@@ -281,7 +281,7 @@ export function SourceViewer({ item, target, onClose, onAddPage }: Props) {
         <div ref={wrapRef} className="px-4 pb-6">
           {noFile ? (
             <div className="rounded-lg border border-secondary/70 bg-white p-4 text-[13px] leading-relaxed text-slate-700">
-              <p className="mb-2 text-[11.5px] text-slate-400">Tampilan teks. Berkas PDF asli belum tersimpan, unggah ulang untuk melihat halaman aslinya.</p>
+              <p className="mb-2 text-[11.5px] text-slate-500">Tampilan teks. Berkas PDF asli belum tersimpan, unggah ulang untuk melihat halaman aslinya.</p>
               <PageText text={item.pages[page - 1] ?? ""} highlight={highlight} />
             </div>
           ) : (
@@ -297,7 +297,7 @@ export function SourceViewer({ item, target, onClose, onAddPage }: Props) {
                 />
               ))}
               {!doc && (
-                <div className="grid h-60 place-items-center text-slate-400">
+                <div className="grid h-60 place-items-center text-slate-500">
                   <Loader2 size={18} className="animate-spin" />
                 </div>
               )}

@@ -224,7 +224,7 @@ export function ChatPanel({
                     className={`min-w-0 flex-1 rounded-lg px-2.5 py-2 text-left transition hover:bg-canvas ${t.id === activeThreadId ? "bg-accent-soft/50" : ""}`}
                   >
                     <span className="block truncate text-[13px] text-slate-800">{t.title}</span>
-                    <span className="block text-[11px] text-slate-400">
+                    <span className="block text-[11px] text-slate-500">
                       {t.messages.filter((m) => m.role === "user").length} pertanyaan, {ago(t.updatedAt)}
                     </span>
                   </button>
@@ -279,7 +279,7 @@ export function ChatPanel({
                   }
                 >
                   {(m.role === "assistant" && m.content ? withRefs(m.content, library, onTrace) : m.content) || (
-                    <span className="inline-flex items-center gap-2 text-slate-400">
+                    <span className="inline-flex items-center gap-2 text-slate-500">
                       <Loader2 size={13} className="animate-spin" /> Cumlaude sedang berpikir…
                     </span>
                   )}
@@ -311,7 +311,7 @@ export function ChatPanel({
             onClick={() => setUseDoc((v) => !v)}
             title={useDoc ? "AI membaca naskah yang dibuka. Klik untuk mematikan." : "AI tidak membaca naskah. Klik untuk menyalakan."}
             className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11.5px] transition ${
-              useDoc ? "border-primary/30 bg-accent-soft/60 text-primary" : "border-secondary/70 text-slate-400 line-through"
+              useDoc ? "border-primary/30 bg-accent-soft/60 text-primary" : "border-secondary/70 text-slate-500 line-through"
             }`}
           >
             <FileText size={11} /> Naskah ini

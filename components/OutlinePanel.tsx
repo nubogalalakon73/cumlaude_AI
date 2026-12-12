@@ -68,7 +68,7 @@ export function OutlinePanel({ editor }: { editor: Editor }) {
             }`}
           >
             <span className={`min-w-0 flex-1 truncate ${h.level === 2 ? "text-[13px] font-semibold" : "text-[12.5px]"}`}>{h.text || "Tanpa judul"}</span>
-            <span className="shrink-0 text-[11px] tabular-nums text-slate-400">{h.words.toLocaleString("id-ID")}</span>
+            <span className="shrink-0 text-[11px] tabular-nums text-slate-500">{h.words.toLocaleString("id-ID")}</span>
           </button>
         </li>
       ))}
